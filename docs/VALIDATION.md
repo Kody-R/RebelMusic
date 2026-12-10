@@ -1,8 +1,9 @@
-# v0.2.0 validation record
+# Validation — v0.5.1
 
-Executed locally:
-- Kotlin CLI 1.9.0 compiled dependency-free `Core.kt` and `tools/CoreChecks.kt`: 11/11 checks passed (authentication, URL validation, playback time, salt, endpoint selection, network quality, failover/HTTPS rule, decade range, retry backoff and account scope).
-- Kotlin PSI grammar parsing of all `.kt` and `.kts` files: passed. Grammar validation is not dependency resolution or Android type checking.
-- Manifest/resource XML parsing, workflow YAML parsing, ZIP integrity and original-source file preservation checked.
-
-Not executed: full Gradle Android build, JUnit and MockWebServer suite, live Navidrome integration, emulator or physical-device playback. No Android SDK or Gradle installation is available here. CI runs the complete JVM test suite and debug APK build. MockWebServer tests are simulated API integration tests, not live server tests. Test device behavior before treating this version as stable.
+- Original v0.5.0 archive extracted; all 44 original file paths retained.
+- 38/38 standalone Kotlin checks passed: 35 previous and three new (duration estimates, queue index boundaries, tape counter).
+- Kotlin PSI grammar parsing: 27 Kotlin files, zero grammar errors. Grammar validation is not Compose/Android type checking.
+- Three new JUnit tests are included; Gradle execution pending.
+- Existing playback service, Navidrome API, audio core/runtime, radio engine, view model and credential store are unchanged.
+- XML and YAML structure, dispatch coverage, original file preservation and archive integrity validated during packaging.
+- Android SDK and Gradle are unavailable in this environment. No compiled APK, screenshots, or physical playback/UI test results. GitHub Actions remains the first full compilation and API/JUnit test gate.

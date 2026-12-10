@@ -1,5 +1,6 @@
 package com.rebelmusic.app
 fun main() {
+    val track=Song("1","Track","Artist","Album",null,120,"flac",900,1,year=1995,genre="Rock",starred=true,rating=4,playCount=1)
     val checks = listOf<Pair<String,()->Unit>>(
         "Subsonic token vector" to { check(authToken("sesame","c19b2d")=="26719a1196d2a940705a59634eb18eab") },
         "Reverse proxy URL" to { check(normalizeAddress(" https://music.example.org/music/ ")=="https://music.example.org/music") },
@@ -12,6 +13,34 @@ fun main() {
         ,"Decade boundaries" to { check(decadeRange(1980)==(1980 to 1989));check(runCatching{decadeRange(1981)}.isFailure) }
         ,"Bounded retry backoff" to { check((0..5).map(::retryDelayMs)==listOf(1000L,2000L,4000L,8000L,16000L,16000L)) }
         ,"Account cache isolation" to { val c=ServerConfig("http://lan","https://remote",false,"u","p");check(accountKey(c)==accountKey(c.copy(useRemote=true,bitrate=128)));check(accountKey(c)!=accountKey(c.copy(username="v")));check(!accountKey(c).contains("http")) }
+        ,"16 valid EQ presets" to {check(audioPresets.size>=15);check(audioPresets.values.all{it.size==10 && it.all{v->v in -12..12}})}
+        ,"Gain conversion" to {check(kotlin.math.abs(dbGain(6.0)-1.995262)<0.00001);check(dbGain(0.0)==1.0)}
+        ,"ReplayGain fallback" to {check(selectedGain("Album",-4.0,null)==-4.0);check(selectedGain("Track",null,3.0)==0.0);check(selectedGain("Track",Double.NaN,null)==0.0)}
+        ,"Headroom" to {val s=AudioSettings(bands=List(10){3});check(safeGain(s,4.0)<=dbGain(-30.0));check(safeGain(s.copy(protect=false),4.0)>1)}
+        ,"PCM clipping" to {check(pcm16(2.0)==32767.toShort());check(pcm16(-2.0)==(-32768).toShort());check(pcm16(0.0)==0.toShort())}
+        ,"Balance" to {check(balanceGain(100,0)==0.0);check(balanceGain(-100,1)==0.0);check(balanceGain(0,0)==1.0)}
+        ,"Peak filter stability" to {val f=PeakFilter(48000,1000,12);repeat(48000){check(f.process(kotlin.math.sin(2*kotlin.math.PI*1000*it/48000)).isFinite())}}
+        ,"Flat filter identity" to {val f=PeakFilter(44100,1000,0);repeat(512){val x=kotlin.math.sin(it.toDouble());check(kotlin.math.abs(f.process(x)-x)<1e-10)}}
+        ,"LRC timing and repeated tags" to {check(parseLrc("[00:02.5][01:00.03]Hello\n[00:01]Start")==listOf(LyricLine(1000,"Start"),LyricLine(2500,"Hello"),LyricLine(60030,"Hello")))}
+        ,"Buffer ordering" to {listOf("Low latency","Balanced","Maximum stability").forEach{val b=bufferPreset(it);check(b[0]<=b[1] && b[2]<=b[0] && b[3]<=b[0])}}
+        ,"Radio filters combine" to {val s=Station("x","X",RadioKind.CUSTOM,genre="rock",decade=1990,artistName="Artist",minRating=4,favoritesOnly=true);check(stationMatches(s,track));check(!stationMatches(s,track.copy(year=2000)));check(!stationMatches(s,track.copy(starred=false)));check(!stationMatches(s,track.copy(rating=3)))}
+        ,"Radio duplicate and queue exclusion" to {val s=defaultStations.first();check(radioSelection(s,listOf(track,track,track.copy(id="2")),setOf("2"),emptySet()).map{it.id}==listOf("1"))}
+        ,"Radio prefers fresh tracks" to {val s=defaultStations.first();check(radioSelection(s,listOf(track,track.copy(id="2")),emptySet(),setOf("1")).map{it.id}==listOf("2"));check(radioSelection(s,listOf(track),emptySet(),setOf("1")).size==1)}
+        ,"Forgotten favorites strict" to {val s=defaultStations.first{it.kind==RadioKind.FORGOTTEN};check(radioSelection(s,listOf(track,track.copy(id="2",starred=false)),emptySet(),setOf("1")).isEmpty())}
+        ,"Deep cuts order" to {val s=defaultStations.first{it.kind==RadioKind.DEEP};check(radioSelection(s,listOf(track.copy(id="unknown",playCount=null),track.copy(id="many",playCount=12),track),emptySet(),emptySet()).map{it.id}==listOf("1","many","unknown"))}
+        ,"Whole album order and exclusion" to {val tracks=listOf(track.copy(id="2",disc=2),track,track.copy(id="3",track=2));check(albumSelection(tracks,emptySet()).map{it.id}==listOf("1","3","2"));check(albumSelection(tracks,setOf("3")).isEmpty())}
+        ,"Refill threshold" to {check(refillNeeded(4,true,false));check(!refillNeeded(5,true,false));check(!refillNeeded(0,false,false));check(!refillNeeded(0,true,true))}
+        ,"Internet URL validation" to {check(validRadioUrl("https://example.org/live?x=1"));check(!validRadioUrl("file:///music"));check(!validRadioUrl("https://user:pass@example.org/live"));check(!directRadioSupported("https://example.org/live.m3u8"));check(directRadioSupported("https://example.org/live.mp3"))}
+        ,"Theme catalog unique stable IDs" to {check(visualThemes.size==13);check(visualThemes.map{it.id}.distinct().size==13);check(visualThemes.map{it.face}.distinct().size==13)}
+        ,"Legacy theme migration" to {check(visualTheme("Light").id=="material");check(visualTheme("Dark").id=="rebel");check(visualTheme(null).id=="rebel");check(visualTheme("unknown").id=="rebel")}
+        ,"Theme selection round trip" to {visualThemes.forEach{check(visualTheme(it.id)==it)}}
+        ,"Theme readable palette" to {visualThemes.forEach{check(contrastRatio(it.text,it.bg)>=4.5){it.name+" text"};check(contrastRatio(it.text,it.panel)>=4.5){it.name+" panel"};check(contrastRatio(it.muted,it.panel)>=4.5){it.name+" muted"};check(contrastRatio(it.accent,it.bg)>=4.5){it.name+" accent"};check(contrastRatio(it.accent,if(it.light)0xFFFFFFFF else 0xFF101510)>=4.5){it.name+" controls"}}}
+        ,"AMOLED background" to {check(visualTheme("amoled").bg==0xFF000000)}
+        ,"Layout categories" to {check(visualThemes.count{it.compact}==6);check(visualThemes.count{it.light}==1)}
+        ,"Remaining duration handles unknown" to {check(remainingSeconds(5000,2000,listOf(7,8))==18L);check(remainingSeconds(0,0,listOf(8))==null);check(remainingSeconds(5000,2000,listOf(0))==null);check(remainingSeconds(5000,9000,emptyList())==0L)}
+        ,"Queue preview boundaries" to {check(nextTrackIndices(2,5)==listOf(3,4));check(nextTrackIndices(4,5).isEmpty());check(nextTrackIndices(-1,5,2)==listOf(0,1));check(nextTrackIndices(0,5,-1).isEmpty())}
+        ,"Tape counter" to {check(tapeCounter(42000)=="0042");check(tapeCounter(-1)=="0000");check(tapeCounter(10000000)=="0000")}
+
     )
     checks.forEach { (name,run)->run();println("PASS $name") };println("${checks.size}/${checks.size} checks passed")
 }

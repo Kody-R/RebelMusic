@@ -23,7 +23,7 @@ class NavidromeApi(val config: ServerConfig, private val http: OkHttpClient = cl
         params.forEach { (k,v) -> b.addQueryParameter(k,v) }
         return b.build().toString()
     }
-    fun stream(id: String): String = if (config.bitrate == 0) url("stream", "id" to id, "format" to "raw") else url("stream", "id" to id, "maxBitRate" to config.bitrate.toString())
+    fun stream(id: String): String = if(config.forceMp3) url("stream", "id" to id,"format" to "mp3","maxBitRate" to config.bitrate.coerceAtLeast(64).toString()) else if (config.bitrate == 0) url("stream", "id" to id, "format" to "raw") else url("stream", "id" to id, "maxBitRate" to config.bitrate.toString())
     fun cover(id: String?, size: Int = 400): String? = id?.takeIf { it.isNotBlank() }?.let { url("getCoverArt", "id" to it, "size" to size.toString()) }
     private suspend fun direct(method: String, vararg params: Pair<String,String>): JSONObject = withContext(Dispatchers.IO) {
         http.newCall(Request.Builder().url(url(method,*params)).build()).execute().use { r ->
@@ -45,11 +45,11 @@ class NavidromeApi(val config: ServerConfig, private val http: OkHttpClient = cl
                     val alt = alternative(config) ?: throw e
                     NavidromeApi(alt,http).direct(method,*params)
                 }
-                if(read) cache?.put(key,result)
+                if(read && method!="getRandomSongs") cache?.put(key,result)
                 else if(method!="ping" && method!="scrobble") cache?.clear()
                 result
             } catch(e: IOException) {
-                if(!read || e is ApiException) throw e
+                if(!read || e is ApiException || method=="getRandomSongs") throw e
                 (cache?.get(key) ?: throw e).also{servedCached=true}
             }
         }
@@ -67,6 +67,18 @@ class NavidromeApi(val config: ServerConfig, private val http: OkHttpClient = cl
     suspend fun rate(id:String,rating:Int) { require(rating in 0..5); request("setRating","id" to id,"rating" to rating.toString()) }
     suspend fun decade(year:Int,offset:Int=0): List<Album> { val (from,to)=decadeRange(year); return request("getAlbumList2","type" to "byYear","fromYear" to from.toString(),"toYear" to to.toString(),"size" to "48","offset" to offset.toString()).optJSONObject("albumList2").objects("album").map(::parseAlbum) }
     suspend fun scrobble(id:String) { request("scrobble","id" to id,"submission" to "true") }
+    suspend fun lyrics(id:String,artist:String,title:String):List<LyricLine> {
+        try { val root=request("getLyricsBySongId","id" to id).optJSONObject("lyricsList");val entry=root.objects("structuredLyrics").firstOrNull();if(entry!=null){val offset=entry.optLong("offset",0);val lines=entry.objects("line").map{LyricLine(if(it.has("start")) (it.optLong("start")+offset).coerceAtLeast(0) else null,it.optString("value"))};if(lines.isNotEmpty())return lines} } catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:IOException){}
+        val text=request("getLyrics","artist" to artist,"title" to title).optJSONObject("lyrics")?.optString("value").orEmpty();val timed=parseLrc(text);return if(timed.isNotEmpty())timed else text.lines().filter{it.isNotBlank()}.map{LyricLine(null,it)}
+    }
+    // Fresh station samples: bypass persistent metadata cache, but retain read-only failover.
+    suspend fun randomSongs(genre:String="",decade:Int=0,size:Int=80):List<Song>{
+        val params=mutableListOf("size" to size.coerceIn(1,100).toString())
+        if(genre.isNotBlank())params.add("genre" to genre)
+        if(decade!=0){val (from,to)=decadeRange(decade);params.add("fromYear" to from.toString());params.add("toYear" to to.toString())}
+        return request("getRandomSongs",*params.toTypedArray()).optJSONObject("randomSongs").objects("song").map(::parseSong)
+    }
+    suspend fun internetStations():List<InternetStation> = request("getInternetRadioStations").optJSONObject("internetRadioStations").objects("internetRadioStation").mapNotNull{val url=it.optString("streamUrl");if(validRadioUrl(url))InternetStation(it.optString("id"),it.optString("name"),url)else null}
     suspend fun ping() { request("ping") }
     suspend fun albums(type: String = "newest", offset: Int = 0, size: Int = 48): List<Album> = request("getAlbumList2", "type" to type, "size" to size.toString(), "offset" to offset.toString()).optJSONObject("albumList2").objects("album").map(::parseAlbum)
     suspend fun album(id: String): Mix { val a = request("getAlbum", "id" to id).getJSONObject("album"); return Mix(albums=listOf(parseAlbum(a)), songs=a.objects("song").map(::parseSong)) }
@@ -83,4 +95,4 @@ internal fun JSONObject?.objects(key: String): List<JSONObject> { val a = this?.
 private fun JSONObject.coverId() = optString("coverArt").takeIf { it.isNotBlank() && it != "null" }
 internal fun parseAlbum(o: JSONObject) = Album(o.getString("id"), o.optString("name",o.optString("title","Unknown album")), o.optString("artist","Unknown artist"), o.coverId(), o.optInt("year"), o.optInt("songCount"),o.optString("starred").let{it.isNotBlank() && it!="null"},o.optInt("userRating"))
 internal fun parseArtist(o: JSONObject) = Artist(o.getString("id"),o.optString("name","Unknown artist"),o.coverId(),o.optInt("albumCount"),o.optString("starred").let{it.isNotBlank() && it!="null"})
-internal fun parseSong(o: JSONObject) = Song(o.getString("id"),o.optString("title","Unknown track"),o.optString("artist","Unknown artist"),o.optString("album",""),o.coverId(),o.optInt("duration"),o.optString("suffix"),o.optInt("bitRate"),o.optInt("track"),o.optInt("discNumber",1),o.optInt("year"),o.optString("genre"),o.optString("starred").let{it.isNotBlank() && it!="null"},o.optInt("userRating"))
+internal fun parseSong(o: JSONObject) = Song(o.getString("id"),o.optString("title","Unknown track"),o.optString("artist","Unknown artist"),o.optString("album",""),o.coverId(),o.optInt("duration"),o.optString("suffix"),o.optInt("bitRate"),o.optInt("track"),o.optInt("discNumber",1),o.optInt("year"),o.optString("genre"),o.optString("starred").let{it.isNotBlank() && it!="null"},o.optInt("userRating"),o.optInt("samplingRate"),o.optInt("bitDepth"),o.optJSONObject("replayGain")?.optDouble("trackGain")?.takeIf{it.isFinite()},o.optJSONObject("replayGain")?.optDouble("albumGain")?.takeIf{it.isFinite()},o.optString("albumId"),o.optInt("playCount",-1).takeIf{it>=0})

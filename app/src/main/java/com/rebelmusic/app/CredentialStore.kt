@@ -40,6 +40,9 @@ class CredentialStore(context: Context) {
     var homeSections: Set<String>
         get() = prefs.getStringSet("homeSections",setOf("Recent","Most played","Newest"))!!.toSet()
         set(value) { prefs.edit().putStringSet("homeSections",value.toSet()).apply() }
+    var themeMotion: Boolean
+        get()=prefs.getBoolean("theme_motion",true)
+        set(value){prefs.edit().putBoolean("theme_motion",value).apply()}
     var theme: String
         get() = prefs.getString("theme","Dark") ?: "Dark"
         set(value) { prefs.edit().putString("theme",value).apply() }

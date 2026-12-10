@@ -1,13 +1,56 @@
-# RebelMusic v0.2.0 — Personal Music Experience
+# RebelMusic v0.5.1 — Independent Player Layouts
 
-Native Kotlin / Jetpack Compose Android streaming client for Navidrome and compatible Subsonic servers. No extra server, Android Auto, Chromecast, or account service. Based on the original v0.1.0 project; same application ID (`com.rebelmusic.app`), min SDK 26, compile/target SDK 35. Existing Keystore-backed server credentials and theme settings are retained. Version code 2.
+## New in v0.5.1
+
+The 13 existing themes now dispatch to independent Now Playing compositions, rather than a single artwork-and-controls stack. Each screen places shared functional controls in its own order and panels. The theme catalog and preferences remain compatible with v0.5.0. No playback service, DSP, radio, or server API changes are included. See `docs/PLAYER_LAYOUTS.md` for the theme-by-theme design, limitations, and validation plan. All screens scroll vertically and use a two-column arrangement at 650 dp of available width. This is a native source release; Android compilation and device testing are pending.
+
+
+13 native themes: tap the palette icon on the library toolbar, or open Settings > Appearance > Visual themes. Tap a preview to apply immediately; use the Back button to return to browsing. The existing audio session is not restarted. Mechanical animations can be disabled in the gallery. Existing Dark/Light preferences resolve to Rebel Classic/Material Modern. See [theme architecture](docs/VISUAL_THEMES.md).
+
+## Previous release: Radio & Music Discovery
+
+Native Android / Navidrome source preview based on v0.3.0. Same application ID, Android 8.0+, target SDK 35. No additional server or subscription. Android Auto and Chromecast are excluded.
+
+## Radio quick start
+
+Open **Radio** in the bottom navigation bar. Choose Rebel FM, Favorites FM, Forgotten Favorites, Deep Cuts, Album Radio, or a decade preset. Browse artist, genre and decade stations using the filters. **New** creates a local custom station with optional genre, decade, exact artist name, minimum rating and starred-only rules. Tap **Play** to replace the queue with the station. Stop radio to stop replenishment while retaining the queue. Ordinary album/song playback stops the station. Use the mini-player to access Now Playing, Audio Lab, lyrics and the queue. Settings are now in the top-right toolbar.
+
+The service replenishes the queue when at most four tracks remain, including when the UI is closed. Album Radio queues a complete album in disc/track order. Radio history and custom stations persist per server account; the normal queue restores paused after process death, but continuous radio must be tuned again. History represents locally observed plays (approximately 30 seconds of playback), not all server listening activity. Empty or exhausted station samples are retried with a 30-second cooldown. See `docs/RADIO_ENGINE.md` for the exact rules and limitations.
+
+Server internet stations can be played directly when they point to a compatible HTTP(S) audio stream (e.g. MP3, AAC, Ogg). Playlist URLs and HLS/DASH are not supported. Live streams bypass the normal song cache, are not scrobbled, and are not restored after process death. No station jingles are included yet.
+
+## Build and test
+
+Upload the contents of the extracted project (including hidden `.github` and `tools`) to the repository root. Run **RebelMusic Android APK**. Download `RebelMusic-v0.5.1-debug` after successful CI. Existing Maven Central mirror, Gradle 8.11.1, AGP 8.9.2, JDK 17, SDK 35, two workers and HTTP 429 retry policy are retained. Run `bash tools/check-core.sh` with a local Kotlin compiler for standalone core checks. Full Android compilation and actual Navidrome/device tests remain pending. No official wrapper JAR is bundled; CI installs Gradle explicitly. See `docs/VALIDATION.md` and `docs/TEST_PLAN.md`.
+
+---
+
+## Retained v0.3.0 audio and original setup reference
+
+# RebelMusic v0.3.0 — Advanced Audio Experience
+
+Native Android streaming for Navidrome. This is a source preview built on the complete v0.2.0 source tree, **not a verified APK**. Read `docs/AUDIO_ENGINE.md` and `docs/VALIDATION.md` for implementation status and limits.
+
+## New in v0.3.0
+
+From Now Playing, open **EQ**, **Lyrics**, **Sleep** or **Signal path**. Audio Lab offers 16 presets, custom presets, 10 peaking bands, preamp, bass/treble, ReplayGain (when provided), mono, stereo balance, clipping headroom and DSP bypass. DSP defaults off. The 16-bit PCM path does not guarantee bit-perfect or high-resolution output. Soft start/end fades are distinct from crossfade: true overlapping crossfade is deliberately deferred. Media3 gapless transitions remain best effort. Buffer preset and cache size changes apply after service restart. Spectrum is calculated from PCM and only sampled when the player UI is visible in the foreground. The sleep timer is in-memory and not restored after process death.
+
+## Build
+
+Extract the project; commit all files including `.github/` and `tools/` to GitHub. Run **RebelMusic Android APK**. Artifact: `RebelMusic-v0.5.1-debug`. CI provisions JDK 17, Gradle 8.11.1 and SDK 35, runs unit/API tests before APK assembly. Both plugin and dependency repositories prioritize the Google-hosted Central mirror; workers limited to two. The CI helper retries only when logs show HTTP 429, up to three attempts. No secrets needed for debug builds. No Android Auto or Chromecast. The official wrapper JAR is not bundled; use installed Gradle or CI.
+
+Original v0.2.0 setup and usage reference (version labels updated):
+
+# RebelMusic v0.3.0 — Advanced Audio Experience
+
+Native Kotlin / Jetpack Compose Android streaming client for Navidrome and compatible Subsonic servers. No extra server, Android Auto, Chromecast, or account service. Based on the original v0.1.0 project; same application ID (`com.rebelmusic.app`), min SDK 26, compile/target SDK 35. Existing Keystore-backed server credentials and theme settings are retained. Version code 4.
 
 ## Build the APK (recommended)
 
-1. Extract this ZIP and upload the contents of `RebelMusic_v0.2.0` to your repository root. Include `.github/workflows/android.yml`, `app`, `gradle`, and both Gradle Kotlin build files. Do not nest the project inside a second folder in the repository.
+1. Extract this ZIP and upload the contents of `RebelMusic_v0.5.1` to your repository root. Include `.github/workflows/android.yml`, `app`, `gradle`, and both Gradle Kotlin build files. Do not nest the project inside a second folder in the repository.
 2. If upgrading an existing repo, replace the old source files and old workflow; keep the `.git` directory. Commit and push.
 3. Go to Actions > RebelMusic Android APK > Run workflow. GitHub-hosted Ubuntu 24.04 provisions JDK 17 and Gradle 8.11.1, then finds SDK Manager from Android SDK's command-line tools (not just PATH). Tests run before APK compilation. The workflow prints Java/Gradle versions and full stack traces.
-4. Download `RebelMusic-v0.2.0-debug` from the successful run's Artifacts. Extract the APK and install it on your device. Android requires permission to install from your chosen file manager. The debug signing key on a fresh CI runner may differ from your prior APK; if Android refuses an update, back up any needed settings before uninstalling/reinstalling. No GitHub secrets needed.
+4. Download `RebelMusic-v0.5.1-debug` from the successful run's Artifacts. Extract the APK and install it on your device. Android requires permission to install from your chosen file manager. The debug signing key on a fresh CI runner may differ from your prior APK; if Android refuses an update, back up any needed settings before uninstalling/reinstalling. No GitHub secrets needed.
 
 **Build status:** The project has not been compiled with the Android SDK here. Standalone Kotlin checks and grammar checks passed; GitHub Actions is the first full build gate. See `docs/VALIDATION.md`.
 

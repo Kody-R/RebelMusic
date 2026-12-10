@@ -17,3 +17,36 @@
 9. Verify cache grows, evicts at limit, respects new limit after service restart; prefetch only on unmetered Wi-Fi; compare playback with cache and without; verify metadata fallback label and TTL.
 10. Listen 30+ seconds and verify history; compare server frequent/recent albums. Test actual server rating support. Test a 1-hour background session and a large-library scroll; record memory/battery usage, not just subjective impressions.
 11. Confirm no Android Auto/Chromecast features. File bugs with reproducible steps and first failing build or player error.
+
+## v0.3.0 additional tests
+
+1. CI unit tests and assembleDebug must pass before distributing APK. Run `bash tools/check-core.sh` with local Kotlin for pure JVM checks.
+2. On Galaxy A16 or another Android 8+ device, compare DSP bypass and Flat at matched volumes. Test each preset, extreme gains, stereo left/right and mono; test 44.1/48/96 kHz inputs. Verify no clipping, audible artifacts or crashes with volume at a safe listening level.
+3. Test playback with original MP3/FLAC, server transcoding, Wi-Fi/cellular handoff, offline retry, recovery, queue restore and headset removal. Check cache limits and two-track prefetching.
+4. Verify contiguous live album tracks for gaps; note codec, server transcoding, sample rate and device. Do not treat crossfade as supported.
+5. Confirm track and album ReplayGain with known tagged and untagged tracks. Verify actual decoded format and underrun counters. Check exported diagnostics contain no credentials.
+6. Confirm synchronized/static/no-lyrics cases, foreground spectrum and screen-off sampling behavior. Test timed and end-of-track/album sleep, repeat/shuffle, queue edits, and Bluetooth/lockscreen control. Test volume recovery after timer cancellation.
+7. Check portrait/landscape EQ and sleep screens, accessibility, background battery and memory during 4h playback.
+
+## v0.4.0 radio device matrix (pending)
+
+1. Tune Rebel FM and verify automatic refill with screen off / app backgrounded for at least 40 songs. Verify no duplicate upcoming track and queue trimming. Test a small library and an empty genre.
+2. Tune genre/decade/artist stations, compare each selected song against Navidrome metadata. Test missing year, genre, playCount, favorites, multi-disc album ordering and strict custom filters.
+3. Start another station or regular album during a refill, clear the queue, pause, change network and disconnect. Confirm stale results cannot append to the replacement queue. Verify timers pause normally. Reopen UI and check station status.
+4. Create/edit/delete custom rules and restart process. Confirm account-specific station/history persistence and paused queue restoration without radio auto-tuning. Verify history threshold and account changes.
+5. Connect to a configured direct HTTP(S) internet station; verify playback, background controls, retry, no song scrobble, no cache growth from live bytes, no live restore and rejection of playlist URLs. Confirm unsupported server returns a clear notice.
+6. Repeat all v0.3.0 audio, lyrics, timer, recovery, artwork, playlist, and streaming regression tests. Validate both Wi-Fi and cellular, actual A16 resource use and Android API compatibility.
+
+## v0.5.0 theme regression checklist (device execution pending)
+
+- Fresh install defaults to Rebel Classic; upgrading an existing Dark/Light preference maps to Rebel Classic/Material Modern.
+- Select all 13 gallery cards and verify selection survives process death; repeat while streaming and confirm no queue or playback interruption.
+- Check Home, Library, Search, Playlists, Radio, Audio Lab, lyrics, diagnostics, sleep timer, queue, and settings in each theme.
+- Verify contrast including error/disabled states, long track names, Android enlarged font and portrait/landscape layouts on a Galaxy A16 or equivalent.
+- Check real track artwork and missing artwork; pause/resume cassette and vinyl motion, disable motion, navigate away and turn screen off.
+- Test spectrum Bars/Line/Off, receiver needle response, seek/swipe, all transport buttons, and desktop/terminal upcoming queue selection.
+- Run previous streaming, authentication, DSP, network recovery and radio tests; monitor CPU/battery with animation and spectrum enabled/disabled.
+
+## v0.5.1 Independent player layouts
+
+Run the per-theme device checklist in `PLAYER_LAYOUTS.md`. Verify previous/next swipe, queue, seek, favorite, all four tool routes and live radio behavior on all faces. Check rotation, large font size, narrow and wide layouts. Test animated cassette/vinyl with motion disabled, paused and playing.

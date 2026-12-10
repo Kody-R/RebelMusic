@@ -4,7 +4,7 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.net.URI
 
-data class ServerConfig(val local: String, val remote: String, val useRemote: Boolean, val username: String, val password: String, val bitrate: Int = 0, val cellularBitrate: Int = 192, val failover: Boolean = true) {
+data class ServerConfig(val local: String, val remote: String, val useRemote: Boolean, val username: String, val password: String, val bitrate: Int = 0, val cellularBitrate: Int = 192, val failover: Boolean = true, val forceMp3:Boolean=false) {
     val address get() = normalizeAddress(if (useRemote) remote else local)
     override fun toString() = "ServerConfig(useRemote=$useRemote, bitrate=$bitrate, credentials=redacted)"
 }
@@ -20,7 +20,7 @@ fun timeLabel(seconds: Long): String { val s = seconds.coerceAtLeast(0); return 
 
 data class Album(val id: String, val title: String, val artist: String, val cover: String?, val year: Int = 0, val count: Int = 0, val starred: Boolean = false, val rating: Int = 0)
 data class Artist(val id: String, val name: String, val cover: String?, val count: Int, val starred: Boolean = false)
-data class Song(val id: String, val title: String, val artist: String, val album: String, val cover: String?, val duration: Int, val suffix: String, val bitrate: Int, val track: Int, val disc: Int = 1, val year: Int = 0, val genre: String = "", val starred: Boolean = false, val rating: Int = 0)
+data class Song(val id: String, val title: String, val artist: String, val album: String, val cover: String?, val duration: Int, val suffix: String, val bitrate: Int, val track: Int, val disc: Int = 1, val year: Int = 0, val genre: String = "", val starred: Boolean = false, val rating: Int = 0, val sampleRate:Int=0, val bitDepth:Int=0, val trackGain:Double?=null, val albumGain:Double?=null, val albumId:String="", val playCount:Int?=null)
 data class Genre(val name: String, val count: Int)
 data class Mix(val albums: List<Album> = emptyList(), val artists: List<Artist> = emptyList(), val songs: List<Song> = emptyList(), val genres: List<Genre> = emptyList(), val playlists: List<Playlist> = emptyList())
 

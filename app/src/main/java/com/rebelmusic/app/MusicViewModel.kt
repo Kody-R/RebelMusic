@@ -38,7 +38,8 @@ class MusicViewModel(app: Application): AndroidViewModel(app) {
     private var mutationJob: Job? = null
     var config by mutableStateOf(store.load()); private set
     var api by mutableStateOf<NavidromeApi?>(null); private set
-    var theme by mutableStateOf(store.theme); private set
+    var theme by mutableStateOf(visualTheme(store.theme).id); private set
+    var themeMotion by mutableStateOf(store.themeMotion); private set
     var page by mutableStateOf(Page("Home", "home")); private set
     var recent by mutableStateOf<List<Album>>(emptyList()); private set
     var cachedPage by mutableStateOf(false); private set
@@ -62,7 +63,24 @@ class MusicViewModel(app: Application): AndroidViewModel(app) {
         viewModelScope.launch { while(true) { if(playback.playing || playback.buffering) updatePlayback(); stats="${PlaybackStats.state} · ${PlaybackStats.retries.get()} retries · ${PlaybackStats.bytes.get()/1024} KiB downloaded · ${PlaybackStats.kbps.get()} kbps transfer · ${PlaybackStats.cached.get()/1024/1024} MiB cached"; delay(if(playback.playing) 1000 else 3000) } }
         config?.let { connect(it, false) }
     }
-    fun changeTheme(value: String) { theme=value; store.theme=value }
+    private var stationJob:Job?=null
+    var stationLoading by mutableStateOf(false);private set
+    var customStations by mutableStateOf<List<Station>>(emptyList());private set
+    var stationArtists by mutableStateOf<List<Artist>>(emptyList());private set
+    var stationGenres by mutableStateOf<List<Genre>>(emptyList());private set
+    var internetStations by mutableStateOf<List<InternetStation>>(emptyList());private set
+    var internetNotice by mutableStateOf("");private set
+    var radioHistory by mutableStateOf<List<String>>(emptyList());private set
+    fun radio(){job?.cancel();stack.clear();page=Page("Radio & Discovery","radio");busy=false;error=null;refreshRadio()}
+    fun refreshRadio(){val a=api?:return;val key=accountKey(a.config);val rs=RadioStore(getApplication<Application>(),key);customStations=rs.stations();radioHistory=rs.history();job?.cancel();job=viewModelScope.launch{try{stationGenres=a.genres()}catch(e:CancellationException){throw e}catch(_:Exception){};try{stationArtists=a.artists()}catch(e:CancellationException){throw e}catch(_:Exception){};try{internetStations=a.internetStations();internetNotice=if(internetStations.isEmpty())"No internet stations on server" else "Direct MP3/AAC/Ogg streams; playlist and HLS URLs are not supported"}catch(e:CancellationException){throw e}catch(_:Exception){internetStations=emptyList();internetNotice="Internet radio not available from this server"}}}
+    fun saveStation(s:Station){val a=api?:return;val rs=RadioStore(getApplication<Application>(),accountKey(a.config));customStations=(rs.stations().filter{it.id!=s.id}+s).takeLast(100);rs.save(customStations)}
+    fun deleteStation(id:String){val a=api?:return;val rs=RadioStore(getApplication<Application>(),accountKey(a.config));customStations=rs.stations().filter{it.id!=id};rs.save(customStations)}
+    fun stopRadio(){stationJob?.cancel();stationLoading=false;RadioRuntime.stop()}
+    fun startStation(s:Station){val a=api?:return;val c=controller?:return;stopRadio();stationLoading=true;val key=accountKey(a.config);stationJob=viewModelScope.launch{try{val tracks=stationBatch(NavidromeApi(a.config),s,emptySet(),RadioStore(getApplication<Application>(),key).recent());if(tracks.isEmpty()){message="No tracks match this station. Try broader rules or another station.";return@launch};if(api?.config?.let(::accountKey)!=key)return@launch;val r=RadioSession(s,key);val stream=NavidromeApi(a.config.copy(bitrate=qualityFor(a.config,cellular(getApplication<Application>()))));RadioRuntime.active.value=r;RadioRuntime.status.value="On air · ${s.name}";c.shuffleModeEnabled=false;c.repeatMode=Player.REPEAT_MODE_OFF;c.setMediaItems(tracks.map{songItem(it,stream,r.token)});c.prepare();c.play();updatePlayback()}catch(e:CancellationException){throw e}catch(e:Exception){message=readable(e)}finally{if(isActive)stationLoading=false}}}
+    fun startInternet(s:InternetStation){val c=controller?:return;if(!directRadioSupported(s.url)){message="Use a direct HTTP(S) audio stream, not a playlist or HLS URL.";return};stopRadio();c.shuffleModeEnabled=false;c.repeatMode=Player.REPEAT_MODE_OFF;c.setMediaItem(liveItem(s));c.prepare();c.play();updatePlayback()}
+    fun applyAlbumMode(enabled:Boolean){if(enabled)controller?.let{it.shuffleModeEnabled=false;it.repeatMode=Player.REPEAT_MODE_OFF};updatePlayback()}
+    fun changeTheme(value: String) { theme=visualTheme(value).id; store.theme=theme }
+    fun changeThemeMotion(value:Boolean){themeMotion=value;store.themeMotion=value}
     private fun readable(e: Throwable): String = when(e) {
         is ApiException -> e.message ?: "Server request failed."
         is IllegalArgumentException -> "Check the server address and settings."
@@ -80,7 +98,7 @@ class MusicViewModel(app: Application): AndroidViewModel(app) {
                 if(c.local.isNotBlank()) normalizeAddress(c.local)
                 if(c.remote.isNotBlank()) normalizeAddress(c.remote)
                 val next=try { NavidromeApi(c.copy(failover=false),cache=cache).also { it.ping() }; NavidromeApi(c,cache=cache) } catch(e:java.io.IOException) { if(e is ApiException) throw e; val alt=alternative(c); try { if(alt==null)throw e;NavidromeApi(alt,cache=cache).also{it.ping()} } catch(f:java.io.IOException){if(persist || f is ApiException)throw f;NavidromeApi(c,cache=cache)} }
-                if(config?.let { accountKey(it) } != accountKey(c) || config?.password != c.password) { controller?.stop(); controller?.clearMediaItems(); cache.clear(); favoriteOverrides.value=emptyMap();ratingOverrides.value=emptyMap() }
+                if(config?.let { accountKey(it) } != accountKey(c) || config?.password != c.password) { stopRadio(); controller?.stop(); controller?.clearMediaItems(); cache.clear(); favoriteOverrides.value=emptyMap();ratingOverrides.value=emptyMap() }
                 if(persist) store.save(c)
                 config=c; api=next; stack.clear(); home()
             } catch(e: CancellationException) { throw e } catch(e: Exception) { connectionError=readable(e) }
@@ -88,6 +106,7 @@ class MusicViewModel(app: Application): AndroidViewModel(app) {
         }
     }
     fun disconnect() {
+        stopRadio();customStations=emptyList();stationArtists=emptyList();stationGenres=emptyList();internetStations=emptyList();radioHistory=emptyList()
         connectJob?.cancel(); job?.cancel(); mutationJob?.cancel(); cache.clear();favoriteOverrides.value=emptyMap();ratingOverrides.value=emptyMap(); controller?.stop(); controller?.clearMediaItems(); store.clear(); config=null; api=null; stack.clear(); recent=emptyList(); page=Page("Home","home"); busy=false; connecting=false; error=null; connectionError=null
     }
     private fun load(target: Page, push: Boolean = false, append: Boolean = false, action: suspend (NavidromeApi) -> Page) {
@@ -138,23 +157,23 @@ class MusicViewModel(app: Application): AndroidViewModel(app) {
         "songs","search","genre" -> { val x=if(p.kind=="genre") a.genre(p.id,p.offset) else a.search(p.id,p.offset,true).songs; p.copy(data=p.data.copy(songs=(p.data.songs+x).distinctBy { it.id }),offset=p.offset+x.size,more=x.size==100) }
         else -> p.copy(more=false)
     } } }
-    fun retry() { val p=page; when(p.kind) { "home"->home(); "history"->history(); "playlists"->playlists(); "favorites"->favorites(); "decade"->decade(p.id.toInt()); "playlist"->load(p,append=true){p.copy(data=it.playlist(p.id))}; "albums"->albums(p.id); "artists"->artists(); "songs"->songs(); "genres"->genres(); "search"->search(p.id); "album"->load(p,append=true){p.copy(data=it.album(p.id))}; "artist"->load(p,append=true){p.copy(data=it.artist(p.id))}; "genre"->load(p,append=true){ val x=it.genre(p.id);p.copy(data=Mix(songs=x),offset=x.size,more=x.size==100) } } }
+    fun retry() { val p=page; when(p.kind) { "radio"->radio(); "home"->home(); "history"->history(); "playlists"->playlists(); "favorites"->favorites(); "decade"->decade(p.id.toInt()); "playlist"->load(p,append=true){p.copy(data=it.playlist(p.id))}; "albums"->albums(p.id); "artists"->artists(); "songs"->songs(); "genres"->genres(); "search"->search(p.id); "album"->load(p,append=true){p.copy(data=it.album(p.id))}; "artist"->load(p,append=true){p.copy(data=it.artist(p.id))}; "genre"->load(p,append=true){ val x=it.genre(p.id);p.copy(data=Mix(songs=x),offset=x.size,more=x.size==100) } } }
     private fun item(song: Song, a: NavidromeApi): MediaItem = songItem(song,NavidromeApi(a.config.copy(bitrate=qualityFor(a.config,cellular(getApplication<Application>())))))
-    fun playNext(song:Song){val a=api?:return;val c=controller?:return;if(c.mediaItemCount==0)play(listOf(song)) else c.addMediaItem((c.currentMediaItemIndex+1).coerceIn(0,c.mediaItemCount),item(song,a));updatePlayback()}
+    fun playNext(song:Song){val a=api?:return;val c=controller?:return;if(isLiveItem(c.currentMediaItem)){message="Stop internet radio before adding songs.";return};if(c.mediaItemCount==0)play(listOf(song)) else c.addMediaItem((c.currentMediaItemIndex+1).coerceIn(0,c.mediaItemCount),item(song,a));updatePlayback()}
     fun move(from:Int,to:Int){controller?.let{if(from in 0 until it.mediaItemCount && to in 0 until it.mediaItemCount)it.moveMediaItem(from,to)};updatePlayback()}
-    fun clearQueue(){controller?.stop();controller?.clearMediaItems();updatePlayback()}
-    fun currentSong():Song? {val m=playback.queue.getOrNull(playback.index)?:return null;val d=m.mediaMetadata;return Song(m.mediaId,d.title?.toString().orEmpty(),d.artist?.toString().orEmpty(),d.albumTitle?.toString().orEmpty(),d.extras?.getString("cover"),0,d.extras?.getString("suffix").orEmpty(),d.extras?.getInt("bitrate")?:0,0,starred=favoriteOverrides.value[m.mediaId]?:d.extras?.getBoolean("starred")?:false,rating=ratingOverrides.value[m.mediaId]?:d.extras?.getInt("rating")?:0)}
-    fun play(songs: List<Song>, index: Int=0, shuffle: Boolean=false) { val a=api ?: return; val c=controller ?: return; if(songs.isEmpty() || index !in songs.indices) return; val streamApi=NavidromeApi(a.config.copy(bitrate=qualityFor(a.config,cellular(getApplication<Application>())))); c.shuffleModeEnabled=shuffle; c.setMediaItems(songs.map { songItem(it,streamApi) },index,0L); c.prepare(); c.play(); updatePlayback() }
-    fun enqueue(song: Song) { val a=api ?: return; val c=controller ?: return; if(c.mediaItemCount==0) play(listOf(song)) else c.addMediaItem(item(song,a)); updatePlayback() }
+    fun clearQueue(){stopRadio();controller?.stop();controller?.clearMediaItems();updatePlayback()}
+    fun currentSong():Song? {val m=playback.queue.getOrNull(playback.index)?:return null;if(isLiveItem(m))return null;val d=m.mediaMetadata;return Song(m.mediaId,d.title?.toString().orEmpty(),d.artist?.toString().orEmpty(),d.albumTitle?.toString().orEmpty(),d.extras?.getString("cover"),0,d.extras?.getString("suffix").orEmpty(),d.extras?.getInt("bitrate")?:0,0,starred=favoriteOverrides.value[m.mediaId]?:d.extras?.getBoolean("starred")?:false,rating=ratingOverrides.value[m.mediaId]?:d.extras?.getInt("rating")?:0)}
+    fun play(songs: List<Song>, index: Int=0, shuffle: Boolean=false) { val a=api ?: return; val c=controller ?: return; if(songs.isEmpty() || index !in songs.indices) return; stopRadio(); val streamApi=NavidromeApi(a.config.copy(bitrate=qualityFor(a.config,cellular(getApplication<Application>())))); c.shuffleModeEnabled=shuffle && !AudioRuntime.settings.albumMode; c.setMediaItems(songs.map { songItem(it,streamApi) },index,0L); c.prepare(); c.play(); updatePlayback() }
+    fun enqueue(song: Song) { val a=api ?: return; val c=controller ?: return; if(isLiveItem(c.currentMediaItem)){message="Stop internet radio before adding songs.";return}; if(c.mediaItemCount==0) play(listOf(song)) else c.addMediaItem(item(song,a)); updatePlayback() }
     fun toggle() { controller?.let { if(it.playWhenReady && it.playbackState!=Player.STATE_ENDED) it.pause() else { if(it.playbackState==Player.STATE_ENDED) it.seekToDefaultPosition(); if(it.playbackState==Player.STATE_IDLE) it.prepare(); it.play() } }; updatePlayback() }
     fun next() { controller?.seekToNextMediaItem(); updatePlayback() }
     fun previous() { controller?.seekToPrevious(); updatePlayback() }
     fun seek(ms: Long) { controller?.seekTo(ms.coerceAtLeast(0)); updatePlayback() }
-    fun shuffle() { controller?.let { it.shuffleModeEnabled=!it.shuffleModeEnabled }; updatePlayback() }
-    fun repeat() { controller?.let { it.repeatMode=(it.repeatMode+1)%3 }; updatePlayback() }
+    fun shuffle() { if(AudioRuntime.settings.albumMode || RadioRuntime.active.value!=null || isLiveItem(controller?.currentMediaItem))return; controller?.let { it.shuffleModeEnabled=!it.shuffleModeEnabled }; updatePlayback() }
+    fun repeat() { if(RadioRuntime.active.value!=null || isLiveItem(controller?.currentMediaItem))return;controller?.let { it.repeatMode=(it.repeatMode+1)%3 }; updatePlayback() }
     fun queueIndex(i: Int) { controller?.let { if(i in 0 until it.mediaItemCount) { it.seekToDefaultPosition(i); it.prepare(); it.play() } }; updatePlayback() }
-    fun remove(i: Int) { controller?.let { if(i in 0 until it.mediaItemCount) it.removeMediaItem(i) }; updatePlayback() }
+    fun remove(i: Int) { controller?.let { if(i in 0 until it.mediaItemCount) {if(it.mediaItemCount==1)stopRadio();it.removeMediaItem(i)} }; updatePlayback() }
     fun retryPlayback() { controller?.prepare(); controller?.play(); updatePlayback() }
     private fun updatePlayback() { val c=controller ?: return; val m=c.mediaMetadata; playback=Playback(m.title?.toString().orEmpty(),m.artist?.toString().orEmpty(),m.artworkUri?.toString(),c.playWhenReady && c.playbackState!=Player.STATE_ENDED && c.playerError==null,c.currentPosition.coerceAtLeast(0),c.duration.coerceAtLeast(0),c.playbackState==Player.STATE_BUFFERING,c.shuffleModeEnabled,c.repeatMode,(0 until c.mediaItemCount).map { c.getMediaItemAt(it) },if(c.mediaItemCount>0)c.currentMediaItemIndex else -1,c.playerError?.let { "Playback failed (${it.errorCodeName}). Check the connection or try another bitrate." }) }
-    override fun onCleared() { mutationJob?.cancel(); controller?.removeListener(listener); MediaController.releaseFuture(future); super.onCleared() }
+    override fun onCleared() { stationJob?.cancel(); mutationJob?.cancel(); controller?.removeListener(listener); MediaController.releaseFuture(future); super.onCleared() }
 }
