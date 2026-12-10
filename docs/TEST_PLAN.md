@@ -60,3 +60,13 @@ Follow `VISUAL_REFINEMENT.md` for all-theme acceptance checks. Regression checks
 - Open Smart Music Library from Home, Search and Playlists; create/edit/delete a local rule, refresh, test combined filters, play and shuffle; test network loss.
 - Let a song play through the existing qualifying checkpoint, refresh stats, compare period results and account isolation. Restart app and verify rule/event persistence. Check recommendation exclusions and empty results.
 - Run Gradle 8.12.1 CI and all unit/API tests; confirm install and playback with existing credentials/settings.
+
+## v0.7.0 release gates
+
+- Run GitHub CI from clean checkout, confirm new Gradle/AGP/Kotlin combination resolves and all JUnit/mock HTTP tests pass; install APK. Validate upgrade/signing, credentials and old theme settings.
+- Tune custom station, upload large/invalid/transparent images, replace logo, verify default fallback. Test favorite/unfavorite, launcher shortcut, station JSON export/import, invalid import and account isolation. Tune station, pause, kill process, reopen, verify paused restoration and refill after resume. Stop radio and verify no reactivation. Test strict repetition with small pool, multiple genres and whole-album order.
+- Verify custom radio player, switch music player/queue/lyrics/audio tools, all 13 themes, portrait/landscape, accessibility and dark/light contrast. Test accent invalid and valid values, keep awake, mechanical animation toggle. Verify record arm tracks progress and control buttons act on actual queue.
+- Use known stereo sine test tracks and silence; compare RMS and peaks, mono handling, limiter bypass, EQ override hierarchy, speed, track transitions and album fade behavior. Check timers and audio focus. No claim of calibrated VU or overlapping crossfade.
+- Add/remove each launcher widget; test transport with screen off, app not open, paused restored queue, artwork fallback and refresh, favorite Quick Radio and pin shortcuts. Verify no unexpected app autostart or credentials in widget data.
+- Scan a library with >500 candidates; verify matches beyond first 500, both rule modes, folder filter and cancel. Test empty or non-advancing server page; verify error rather than looping. Verify related artist endpoint unsupported case, random album discovery, chart and daily counts.
+- Test pause/resume/seek/repeat scrobbling and network loss. Verify no new regression in radio and normal playback, cache, battery, background service and media notifications. Test malformed backup and import, confirm no credentials exported.

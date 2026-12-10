@@ -49,6 +49,17 @@ fun main() {
         ,"Smart results deduplicate and sort" to {val r=SmartRule("a","A",sort="Rating");check(smartResults(r,listOf(track,track,track.copy(id="2",rating=5)),1).map{it.id}==listOf("2"))}
         ,"Listening summary period and repeats" to {val e=ListenEvent("1","Track","Artist","Album",100);val x=listenSummary(listOf(e,e.copy(at=200),e.copy(id="2",at=50)),100);check(x.plays==2 && x.uniqueTracks==1 && x.topArtists==listOf("Artist" to 2))}
         ,"Discovery prioritizes familiar artists, excludes heard tracks" to {val e=ListenEvent("1","Track","Artist","Album",100);check(recommendedSongs(listOf(track,track.copy(id="2",artist="Other"),track.copy(id="3")),listOf(e)).map{it.id}==listOf("3","2"))}
+        ,"Multi-genre radio rules" to {check(stationMatches(Station("x","X",RadioKind.CUSTOM,genre="Jazz, Rock"),track));check(!stationMatches(Station("x","X",RadioKind.CUSTOM,genre="Jazz, Pop"),track))}
+        ,"Artist separation respects prior queue" to {val pool=listOf(track,track.copy(id="2",artist="Other"),track.copy(id="3"));check(spacedTracks(pool,listOf(track.artist),1,3).map{it.id}==listOf("2","1"))}
+        ,"Strict radio excludes exhausted history" to {check(radioSelection(Station("x","X",RadioKind.CUSTOM,strictRecent=true),listOf(track),emptySet(),setOf(track.id)).isEmpty())}
+        ,"Smart OR and AND" to {val r=SmartRule("x","X",genre="Rock",minRating=5,matchAny=true);check(smartMatches(r,track));check(!smartMatches(r.copy(matchAny=false),track));check(!smartMatches(r,track.copy(genre="Jazz",rating=1)))}
+        ,"Stereo RMS and peak" to {val m=meterReading(2.0,.5,1.0,.5,2);check(m.rmsLeft==1f && m.rmsRight==.5f && m.peakRight==.5f);check(meterReading(0.0,0.0,0.0,0.0,0)==MeterReading())}
+        ,"Limiter preserves quiet samples and bounds peaks" to {check(softLimit(.3)==.3);check(softLimit(100.0)<=1.0);check(softLimit(-100.0)>=-1.0);check(softLimit(.95)<.95)}
+        ,"Amplitude to dBFS" to {check(amplitudeDb(1f)==0f);check(kotlin.math.abs(amplitudeDb(.5f)+6.0206f)<.001f)}
+        ,"Scrobble duration threshold" to {check(scrobbleThreshold(120000)==60000L);check(scrobbleThreshold(600000)==240000L);check(scrobbleThreshold(0)==30000L)}
+        ,"Local listening dates" to {val e=ListenEvent("1","T","A","B",0);check(listeningDays(listOf(e,e.copy(at=86400000)),java.time.ZoneId.of("UTC"))==mapOf("1970-01-02" to 1,"1970-01-01" to 1))}
+        ,"Accent contrast validation" to {val t=visualTheme("rebel");check(safeAccent(t,t.bg)==t);check(safeAccent(t,0xFFFFFFFF).accent==0xFFFFFFFF)}
+
     )
     checks.forEach { (name,run)->run();println("PASS $name") };println("${checks.size}/${checks.size} checks passed")
 }

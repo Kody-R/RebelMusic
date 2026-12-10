@@ -1,3 +1,15 @@
+# v0.7.0 — Premium Listening Experience
+
+- Dedicated themed radio player (compact/artwork-first variants), custom station artwork, favorites, recently tuned, 1,000-entry history, JSON station transfer, favorite launcher shortcuts, paused personal radio session restoration.
+- Multiple genre selection, strict recent-track exclusion, optional artist spacing across upcoming queue and recorded station history, station EQ overrides.
+- PCM-derived stereo RMS and peak levels, optional soft saturation limiter, adjustable fade duration, same-album fade suppression, speed control, manual output profiles, fullscreen spectrum variants.
+- Transport controls on receiver/turntable, position-linked tonearm and differentiated cassette reel rotation; original 13 themes and all 10 logos retained. Custom accent and keep-awake preference.
+- Three Android launcher widgets, small on-demand artwork and existing Media3 session controls.
+- Full-library paginated smart evaluation, 500-result cap, match-all/match-any, local smart playlist folders, discovery and listening calendar/top charts; elapsed-play scrobble threshold.
+- Gradle 8.14.8, AGP 8.10.1, Kotlin/Compose compiler 2.2.21; version code 9. CI retains HTTP 429 handling and adds build diagnostics artifact.
+- Ten new standalone checks; new JUnit and mock API tests. Android compilation/device validation pending.
+- Partial/deferred: true/smart crossfade, jingles, calibrated VU, automatic routing-based EQ, complete config backup, independently designed 13 radio layouts, photorealistic assets, notification customization. See documentation.
+
 # v0.6.0 — Smart Music Library & Radio Branding
 
 - Ten original transparent optimized station logo resources, category-based mapping, active radio and mini-player branding.

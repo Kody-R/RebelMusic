@@ -1,3 +1,5 @@
+> Historical design notes from earlier releases. For current behavior and changed limits, see [PREMIUM_EXPERIENCE.md](PREMIUM_EXPERIENCE.md).
+
 # Audio engine design and limitations
 
 ## Playback and DSP

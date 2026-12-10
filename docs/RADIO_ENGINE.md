@@ -1,3 +1,5 @@
+> Historical design notes from earlier releases. For current behavior and changed limits, see [PREMIUM_EXPERIENCE.md](PREMIUM_EXPERIENCE.md).
+
 # Radio engine — v0.4.0
 
 The radio subsystem uses the existing Media3 service rather than a second player or a new server. `RadioCore.kt` contains dependency-free filtering, ordering, deduplication and refill rules. `RadioRuntime.kt` supplies server sampling and account-scoped persistence. `MusicViewModel` creates a station session and initial queue; the service owns subsequent fetches. Each station session has a unique token embedded in music media items. A delayed result is discarded if the station changes, the queue clears, or playback pauses. Token metadata is preserved on bitrate/server rebuild. No Navidrome authentication data is saved to radio preferences.

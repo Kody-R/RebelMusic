@@ -50,9 +50,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class MainActivity: ComponentActivity() {
+    private var requestedStation by mutableStateOf<String?>(null)
+    override fun onNewIntent(intent:android.content.Intent){super.onNewIntent(intent);setIntent(intent);requestedStation=intent.getStringExtra("station");intent.removeExtra("station")}
     override fun onStart(){super.onStart();AudioRuntime.foreground=true}
     override fun onStop(){AudioRuntime.foreground=false;super.onStop()}
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); enableEdgeToEdge(); setContent { val vm: MusicViewModel=viewModel(); val chosen=visualTheme(vm.theme); SideEffect { WindowCompat.getInsetsController(window,window.decorView).apply { isAppearanceLightStatusBars=chosen.light;isAppearanceLightNavigationBars=chosen.light } }; RebelVisualTheme(chosen) { Surface(Modifier.fillMaxSize()) { RebelApp(vm) } } } }
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); requestedStation=intent.getStringExtra("station");intent.removeExtra("station"); enableEdgeToEdge(); setContent { val vm: MusicViewModel=viewModel(); LaunchedEffect(requestedStation,vm.ready,vm.api){val id=requestedStation;if(id!=null && vm.ready && vm.api!=null){vm.launchStation(id);requestedStation=null}}; val chosen=safeAccent(visualTheme(vm.theme),vm.accent); SideEffect { if(vm.keepAwake && vm.playback.playing)window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); WindowCompat.getInsetsController(window,window.decorView).apply { isAppearanceLightStatusBars=chosen.light;isAppearanceLightNavigationBars=chosen.light } }; RebelVisualTheme(chosen) { Surface(Modifier.fillMaxSize()) { RebelApp(vm) } } } }
 }
 @Composable internal fun Art(url: String?, modifier: Modifier=Modifier, icon: ImageVector=Icons.Default.Album) {
     Box(modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant),contentAlignment=Alignment.Center) {
@@ -65,12 +67,15 @@ class MainActivity: ComponentActivity() {
     var screen by rememberSaveable { mutableStateOf("library") }
     var query by rememberSaveable { mutableStateOf("") }
     val connected=vm.api!=null
-    BackHandler(enabled=connected && (screen!="library" || vm.hasBack())) { if(screen in listOf("audio","lyrics","sleep","diagnostics","queue")) screen="player" else if(screen=="themes") screen="library" else if(screen!="library") screen="library" else vm.back() }
+    BackHandler(enabled=connected && (screen!="library" || vm.hasBack())) { if(screen in listOf("audio","lyrics","sleep","diagnostics","queue","visualizer")) screen="player" else if(screen=="themes") screen="library" else if(screen!="library") screen="library" else vm.back() }
     vm.message?.let { msg -> AlertDialog(onDismissRequest={vm.dismissMessage()},title={Text("RebelMusic")},text={Text(msg)},confirmButton={TextButton(onClick={vm.dismissMessage()}){Text("OK")}}) }
     if(!connected) { Connection(vm,false,{}, {}); return }
+    if(screen=="premium"){PremiumSettings(vm){screen="library"};return}
+    if(screen=="radioPlayer"){val active by RadioRuntime.active.collectAsState();val r=active;if(r!=null)RadioPlayer(vm,r,{screen="library"},{screen="queue"},{screen=it})else IndependentPlayerScreen(vm,{screen="library"},{screen="queue"},{screen=it});return}
+    if(screen=="visualizer"){FullVisualization(vm){screen="player"};return}
     if(screen=="smart") { SmartLibraryScreen(vm){screen="library"}; return }
     if(screen=="themes") { ThemeGallery(vm){screen="library"}; return }
-    if(screen=="settings") { Connection(vm,true,{screen="library"},{screen="themes"}); return }
+    if(screen=="settings") { Connection(vm,true,{screen="library"},{screen="themes"},{screen="premium"}); return }
     if(screen=="player") { PlayerScreen(vm,{screen="library"},{screen="queue"},{screen=it}); return }
     if(screen=="audio"){AudioLab(vm){screen="player"};return}
     if(screen=="sleep"){SleepScreen{screen="player"};return}
@@ -80,7 +85,7 @@ class MainActivity: ComponentActivity() {
     val p=vm.page
     LaunchedEffect(query,p.kind) { if(p.kind=="search" && query.trim()!=p.id){delay(350);vm.search(query)} }
     Scaffold(contentWindowInsets=WindowInsets.safeDrawing, bottomBar={ Column {
-        if(vm.playback.queue.isNotEmpty()) MiniPlayer(vm){screen="player"}
+        if(vm.playback.queue.isNotEmpty()) MiniPlayer(vm){screen=if(RadioRuntime.active.value!=null)"radioPlayer" else "player"}
         NavigationBar(containerColor=MaterialTheme.colorScheme.surfaceContainer,tonalElevation=0.dp) { listOf(Triple("Home","home",Icons.Default.Home),Triple("Search","search",Icons.Default.Search),Triple("Library","albums",Icons.Default.LibraryMusic),Triple("Radio","radio",Icons.Default.Radio),Triple("Playlists","playlists",Icons.Default.QueueMusic)).forEach { (label,kind,icon) ->
             val selected=when(kind){"albums"->p.kind in listOf("albums","artists","songs","genres","album","artist","genre","decade","favorites");else->p.kind==kind}
             NavigationBarItem(selected=selected,onClick={when(kind){"home"->vm.home();"search"->vm.search(query);"albums"->vm.albums();"playlists"->vm.playlists();"radio"->vm.radio();else->screen="settings"}},icon={Icon(icon,label)},label={Text(label)},colors=NavigationBarItemDefaults.colors(selectedIconColor=MaterialTheme.colorScheme.primary,selectedTextColor=MaterialTheme.colorScheme.primary,indicatorColor=MaterialTheme.colorScheme.primary.copy(alpha=.14f)))
@@ -98,11 +103,11 @@ class MainActivity: ComponentActivity() {
         if(vm.cachedPage) Text("Cached library data — server unavailable",Modifier.padding(horizontal=16.dp),color=MaterialTheme.colorScheme.tertiary,style=MaterialTheme.typography.labelMedium)
         if(vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         vm.error?.let { ErrorBanner(it){vm.retry()} }
-        key(p.kind,p.id) { if(p.kind=="radio")RadioScreen(vm) else LibraryContent(vm,p){screen="smart"} }
+        key(p.kind,p.id) { if(p.kind=="radio")RadioScreen(vm,{screen="radioPlayer"}) else LibraryContent(vm,p){screen="smart"} }
     } }
 }
 @Composable internal fun ErrorBanner(message: String, retry: ()->Unit) { Surface(color=MaterialTheme.colorScheme.errorContainer,modifier=Modifier.fillMaxWidth().padding(12.dp),shape=RoundedCornerShape(12.dp)) { Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){ Text(message,Modifier.weight(1f),color=MaterialTheme.colorScheme.onErrorContainer); TextButton(onClick=retry){Text("Retry")} } } }
-@Composable private fun Connection(vm: MusicViewModel, settings: Boolean, back: ()->Unit, themes: ()->Unit) {
+@Composable private fun Connection(vm: MusicViewModel, settings: Boolean, back: ()->Unit, themes: ()->Unit,premium:()->Unit={}) {
     val initial=vm.config
     var local by rememberSaveable { mutableStateOf(initial?.local.orEmpty()) }; var remote by rememberSaveable { mutableStateOf(initial?.remote.orEmpty()) }
     var useRemote by rememberSaveable { mutableStateOf(initial?.useRemote?:false) }; var username by rememberSaveable { mutableStateOf(initial?.username.orEmpty()) }
@@ -111,7 +116,7 @@ class MainActivity: ComponentActivity() {
     var cellRate by rememberSaveable { mutableIntStateOf(initial?.cellularBitrate?:192) }; var failover by rememberSaveable { mutableStateOf(initial?.failover?:true) }; var disconnectConfirm by remember { mutableStateOf(false) }; var allowHttp by remember { mutableStateOf(false) }
     val active=if(useRemote)remote else local; val clear=active.trim().startsWith("http://",true) || (failover && local.trim().startsWith("http://",true))
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        if(settings) Action(Icons.Default.ArrowBack,"Back",click=back)
+        if(settings){Action(Icons.Default.ArrowBack,"Back",click=back);OutlinedButton(onClick=premium){Text("Premium preferences")}}
         Icon(Icons.Default.GraphicEq,null,Modifier.size(54.dp),tint=MaterialTheme.colorScheme.primary)
         Text("RebelMusic",style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
         Text(if(settings)"Connection & preferences" else "Connect to your Navidrome server",style=MaterialTheme.typography.titleMedium)
@@ -176,7 +181,7 @@ class MainActivity: ComponentActivity() {
 @Composable private fun AlbumRail(vm: MusicViewModel, albums: List<Album>){LazyRow(horizontalArrangement=Arrangement.spacedBy(12.dp)){items(albums){a->AlbumCard(vm,a,Modifier.width(128.dp))}}}
 @Composable private fun AlbumCard(vm:MusicViewModel,a:Album,modifier:Modifier){Column(modifier.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha=.45f)).clickable{vm.album(a)}.padding(8.dp)){Art(vm.api?.cover(a.cover),Modifier.fillMaxWidth().aspectRatio(1f));Text(a.title,Modifier.padding(top=6.dp),fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis);Text(a.artist,style=MaterialTheme.typography.bodySmall,maxLines=1,overflow=TextOverflow.Ellipsis,color=MaterialTheme.colorScheme.onSurfaceVariant)}}
 @Composable private fun SongRow(vm:MusicViewModel,s:Song,playlistIndex:Int?=null,play:()->Unit){Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha=.26f)).clickable(enabled=vm.ready,onClick=play).padding(horizontal=8.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){Art(vm.api?.cover(s.cover),Modifier.size(48.dp));Column(Modifier.weight(1f)){Text(s.title,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.Medium);Text(s.artist,style=MaterialTheme.typography.bodySmall,maxLines=1,overflow=TextOverflow.Ellipsis)};Text(timeLabel(s.duration.toLong()),style=MaterialTheme.typography.labelSmall);SongMenu(vm,s,playlistIndex)}}
-@Composable private fun MiniPlayer(vm:MusicViewModel,open:()->Unit){val p=vm.playback;val station by RadioRuntime.active.collectAsState();Surface(color=MaterialTheme.colorScheme.surfaceVariant,modifier=Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=5.dp).shadow(4.dp,MaterialTheme.shapes.medium).border(1.dp,MaterialTheme.colorScheme.outline.copy(alpha=.22f),MaterialTheme.shapes.medium),shape=MaterialTheme.shapes.medium){Column{Row(Modifier.fillMaxWidth().clickable(onClick=open).padding(8.dp),verticalAlignment=Alignment.CenterVertically){if(isLiveItem(p.queue.getOrNull(p.index))) InternetLogo(Modifier.size(46.dp)) else if(station!=null) StationLogo(station!!.station.kind,Modifier.size(46.dp)) else Art(p.art,Modifier.size(46.dp));Column(Modifier.weight(1f).padding(start=10.dp)){Text(p.title,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.SemiBold);Text(p.artist,maxLines=1,style=MaterialTheme.typography.bodySmall)};Action(if(p.playing)Icons.Default.Pause else Icons.Default.PlayArrow,"Play or pause"){vm.toggle()};Action(Icons.Default.SkipNext,"Next"){vm.next()}};LinearProgressIndicator(progress={progressFraction(p.position,p.duration)},modifier=Modifier.fillMaxWidth())}}}
+@Composable private fun MiniPlayer(vm:MusicViewModel,open:()->Unit){val p=vm.playback;val station by RadioRuntime.active.collectAsState();Surface(color=MaterialTheme.colorScheme.surfaceVariant,modifier=Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=5.dp).shadow(4.dp,MaterialTheme.shapes.medium).border(1.dp,MaterialTheme.colorScheme.outline.copy(alpha=.22f),MaterialTheme.shapes.medium),shape=MaterialTheme.shapes.medium){Column{Row(Modifier.fillMaxWidth().clickable(onClick=open).padding(8.dp),verticalAlignment=Alignment.CenterVertically){if(isLiveItem(p.queue.getOrNull(p.index))) InternetLogo(Modifier.size(46.dp)) else if(station!=null) StationImage(station!!.station,station!!.account,Modifier.size(46.dp)) else Art(p.art,Modifier.size(46.dp));Column(Modifier.weight(1f).padding(start=10.dp)){Text(p.title,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.SemiBold);Text(p.artist,maxLines=1,style=MaterialTheme.typography.bodySmall)};Action(if(p.playing)Icons.Default.Pause else Icons.Default.PlayArrow,"Play or pause"){vm.toggle()};Action(Icons.Default.SkipNext,"Next"){vm.next()}};LinearProgressIndicator(progress={progressFraction(p.position,p.duration)},modifier=Modifier.fillMaxWidth())}}}
 @Composable private fun PlayerScreen(vm:MusicViewModel,back:()->Unit,queue:()->Unit,open:(String)->Unit){ IndependentPlayerScreen(vm,back,queue,open) }
 @Composable private fun QueueScreen(vm:MusicViewModel,back:()->Unit){val p=vm.playback;Column(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)){Row(verticalAlignment=Alignment.CenterVertically){Action(Icons.Default.ArrowBack,"Back",click=back);Text("Playback queue",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)};Row(verticalAlignment=Alignment.CenterVertically){Text("${p.queue.size} tracks",Modifier.weight(1f).padding(12.dp));TextButton(onClick={vm.clearQueue()}){Text("Clear")}};LazyColumn{itemsIndexed(p.queue){i,m->Row(Modifier.fillMaxWidth().padding(vertical=3.dp).clip(MaterialTheme.shapes.medium).background(if(i==p.index)MaterialTheme.colorScheme.primary.copy(alpha=.13f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha=.35f)).clickable{vm.queueIndex(i)}.padding(8.dp),verticalAlignment=Alignment.CenterVertically){Art(m.mediaMetadata.artworkUri?.toString(),Modifier.size(46.dp));Column(Modifier.weight(1f).padding(start=10.dp)){Text(m.mediaMetadata.title?.toString().orEmpty(),color=if(i==p.index)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,maxLines=1);Text(m.mediaMetadata.artist?.toString().orEmpty(),style=MaterialTheme.typography.bodySmall,maxLines=1)};Action(Icons.Default.KeyboardArrowUp,"Move up",i>0){vm.move(i,i-1)};Action(Icons.Default.KeyboardArrowDown,"Move down",i<p.queue.lastIndex){vm.move(i,i+1)};Action(Icons.Default.Close,"Remove track"){vm.remove(i)}}}}}}
 

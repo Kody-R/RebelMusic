@@ -3,14 +3,14 @@ package com.rebelmusic.app
 import kotlin.random.Random
 
 enum class RadioKind { ALL, GENRE, DECADE, ARTIST, FAVORITES, FORGOTTEN, DEEP, ALBUM, CUSTOM }
-data class Station(val id:String,val name:String,val kind:RadioKind,val genre:String="",val decade:Int=0,val artistId:String="",val artistName:String="",val minRating:Int=0,val favoritesOnly:Boolean=false,val avoidRecent:Boolean=true)
+data class Station(val id:String,val name:String,val kind:RadioKind,val genre:String="",val decade:Int=0,val artistId:String="",val artistName:String="",val minRating:Int=0,val favoritesOnly:Boolean=false,val avoidRecent:Boolean=true,val artistSpacing:Int=0,val eqPreset:String="",val strictRecent:Boolean=false)
 val defaultStations=listOf(
     Station("all","Rebel FM",RadioKind.ALL),Station("favorites","Favorites FM",RadioKind.FAVORITES),
     Station("forgotten","Forgotten Favorites",RadioKind.FORGOTTEN),Station("deep","Deep Cuts",RadioKind.DEEP),
     Station("album","Album Radio",RadioKind.ALBUM),Station("90s","90s Rewind",RadioKind.DECADE,decade=1990),
     Station("80s","80s Rewind",RadioKind.DECADE,decade=1980),Station("00s","2000s Rewind",RadioKind.DECADE,decade=2000))
 fun stationMatches(s:Station,t:Song):Boolean =
-    (s.genre.isBlank() || t.genre.equals(s.genre,true)) &&
+    (s.genre.isBlank() || s.genre.split(',').any{t.genre.equals(it.trim(),true)}) &&
     (s.decade==0 || t.year in s.decade..s.decade+9) &&
     (s.artistName.isBlank() || t.artist.equals(s.artistName,true)) &&
     t.rating>=s.minRating && (!s.favoritesOnly || t.starred) &&
@@ -21,8 +21,9 @@ fun stationMatches(s:Station,t:Song):Boolean =
 fun radioSelection(station:Station, pool:List<Song>, queued:Set<String>, recent:Set<String>, limit:Int=20, random:Random=Random.Default):List<Song>{
     val eligible=pool.distinctBy{it.id}.filter{it.id.isNotBlank() && it.id !in queued && stationMatches(station,it)}
     val fresh=eligible.filter{it.id !in recent}
-    val candidates=when {station.kind==RadioKind.FORGOTTEN -> fresh; station.avoidRecent && fresh.isNotEmpty()->fresh;else->eligible}
-    return if(station.kind==RadioKind.DEEP) candidates.shuffled(random).sortedBy{it.playCount ?: Int.MAX_VALUE}.take(limit) else candidates.shuffled(random).take(limit)
+    val candidates=when {station.kind==RadioKind.FORGOTTEN || station.strictRecent -> fresh; station.avoidRecent && fresh.isNotEmpty()->fresh;else->eligible}
+    val ordered=if(station.kind==RadioKind.DEEP) candidates.shuffled(random).sortedBy{it.playCount ?: Int.MAX_VALUE} else candidates.shuffled(random)
+    return spacedTracks(ordered,emptyList(),station.artistSpacing,limit)
 }
 fun albumSelection(songs:List<Song>,queued:Set<String>):List<Song>{
     val ordered=songs.distinctBy{it.id}.filter{it.id.isNotBlank()}.sortedWith(compareBy<Song>{it.disc}.thenBy{it.track})

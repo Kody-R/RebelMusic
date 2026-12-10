@@ -79,6 +79,7 @@ class NavidromeApi(val config: ServerConfig, private val http: OkHttpClient = cl
         return request("getRandomSongs",*params.toTypedArray()).optJSONObject("randomSongs").objects("song").map(::parseSong)
     }
     suspend fun internetStations():List<InternetStation> = request("getInternetRadioStations").optJSONObject("internetRadioStations").objects("internetRadioStation").mapNotNull{val url=it.optString("streamUrl");if(validRadioUrl(url))InternetStation(it.optString("id"),it.optString("name"),url)else null}
+    suspend fun relatedArtists(id:String):List<Artist> = request("getArtistInfo2","id" to id,"count" to "25","includeNotPresent" to "false").optJSONObject("artistInfo2").objects("similarArtist").map(::parseArtist)
     suspend fun ping() { request("ping") }
     suspend fun albums(type: String = "newest", offset: Int = 0, size: Int = 48): List<Album> = request("getAlbumList2", "type" to type, "size" to size.toString(), "offset" to offset.toString()).optJSONObject("albumList2").objects("album").map(::parseAlbum)
     suspend fun album(id: String): Mix { val a = request("getAlbum", "id" to id).getJSONObject("album"); return Mix(albums=listOf(parseAlbum(a)), songs=a.objects("song").map(::parseSong)) }

@@ -41,7 +41,7 @@ import kotlin.math.*
 }
 
 /** Equipment surfaces use proportional geometry, gradients, highlights and machined details. */
-@Composable internal fun EquipmentGraphic(theme:VisualTheme,angle:Float,modifier:Modifier=Modifier){
+@Composable internal fun EquipmentGraphic(theme:VisualTheme,angle:Float,modifier:Modifier=Modifier,progress:Float=0f){
     val metal=Color(theme.panel);val trim=Color(theme.secondary);val ink=Color(theme.bg);val accent=Color(theme.accent)
     Canvas(modifier){
         val w=size.width;val h=size.height;val u=size.minDimension;val corner=CornerRadius(u*.035f)
@@ -56,7 +56,7 @@ import kotlin.math.*
                 rr(.10f,.10f,.80f,.30f,Brush.verticalGradient(listOf(Color(0xFFF1D9AE),Color(0xFFC1A17C))))
                 for(i in 0..2)drawLine(Color(0xFF80684E).copy(alpha=.4f),Offset(w*.13f,h*(.28f+i*.035f)),Offset(w*.87f,h*(.28f+i*.035f)),u*.002f)
                 rr(.11f,.43f,.78f,.32f,Brush.verticalGradient(listOf(Color(0xFF08090A),Color(0xFF34302D),Color.Black)),.04f)
-                for(x in listOf(.28f,.72f)){val c=Offset(w*x,h*.59f);val r=u*.135f;drawCircle(Color(0xFF181717),r*1.15f,c);drawCircle(Brush.radialGradient(listOf(Color(0xFFD8BF9C),Color(0xFF664A34),Color(0xFF281B14)),c,r),r,c);for(i in 1..7)drawCircle(Color.Black.copy(alpha=.27f),r*(.49f+i*.065f),c,style=Stroke(u*.004f));drawCircle(Color(0xFFE8D5B9),r*.52f,c);rotate(angle,c){repeat(6){i->val a=i*PI/3;drawLine(ink,c,Offset(c.x+cos(a).toFloat()*r*.48f,c.y+sin(a).toFloat()*r*.48f),u*.018f,StrokeCap.Round)}};drawCircle(ink,r*.15f,c)}
+                for(x in listOf(.28f,.72f)){val c=Offset(w*x,h*.59f);val r=u*.135f;drawCircle(Color(0xFF181717),r*1.15f,c);drawCircle(Brush.radialGradient(listOf(Color(0xFFD8BF9C),Color(0xFF664A34),Color(0xFF281B14)),c,r),r,c);for(i in 1..7)drawCircle(Color.Black.copy(alpha=.27f),r*(.49f+i*.065f),c,style=Stroke(u*.004f));drawCircle(Color(0xFFE8D5B9),r*.52f,c);rotate(if(x<.5f)angle else angle*1.5f,c){repeat(6){i->val a=i*PI/3;drawLine(ink,c,Offset(c.x+cos(a).toFloat()*r*.48f,c.y+sin(a).toFloat()*r*.48f),u*.018f,StrokeCap.Round)}};drawCircle(ink,r*.15f,c)}
                 rr(.40f,.50f,.20f,.18f,Brush.horizontalGradient(listOf(Color(0xFF59412E),Color(0xFF251E1C),Color(0xFF59412E))),.008f)
                 for(x in listOf(.065f,.935f))for(y in listOf(.08f,.92f))screw(x,y)
                 val p=Path().apply{moveTo(w*.27f,h*.95f);lineTo(w*.34f,h*.81f);lineTo(w*.66f,h*.81f);lineTo(w*.73f,h*.95f);close()};drawPath(p,Color.Black.copy(alpha=.5f));for(x in listOf(.39f,.61f))drawCircle(trim.copy(alpha=.6f),u*.024f,Offset(w*x,h*.88f))
@@ -67,7 +67,7 @@ import kotlin.math.*
                 drawCircle(Color.Black.copy(alpha=.7f),r*1.075f,c);drawCircle(Brush.sweepGradient(listOf(Color(0xFF151515),Color(0xFF3B3837),Color(0xFF080808),Color(0xFF2B2929),Color(0xFF151515)),c),r,c)
                 for(i in 1..44)drawCircle(Color.White.copy(alpha=if(i%7==0).15f else .055f),r*(.34f+i*.0147f),c,style=Stroke(u*.0018f))
                 drawCircle(trim,r*.31f,c);drawCircle(Color.Black,r*.025f,c)
-                val pivot=Offset(w*.89f,h*.16f);val elbow=Offset(w*.82f,h*.53f);val tip=Offset(w*.70f,h*.72f)
+                val pivot=Offset(w*.89f,h*.16f);val t=progress.coerceIn(0f,1f);val elbow=Offset(w*(.82f-.09f*t),h*.53f);val tip=Offset(w*(.70f-.18f*t),h*(.72f-.08f*t))
                 drawCircle(Color.Black,u*.057f,pivot);drawCircle(Brush.radialGradient(listOf(trim,metal),pivot,u*.048f),u*.048f,pivot);drawLine(Color.Black.copy(alpha=.7f),pivot,elbow,u*.026f,StrokeCap.Round);drawLine(trim,pivot,elbow,u*.015f,StrokeCap.Round);drawLine(trim,elbow,tip,u*.012f,StrokeCap.Round);drawRoundRect(ink,Offset(tip.x-u*.025f,tip.y-u*.016f),Size(u*.05f,u*.055f),CornerRadius(u*.008f));knob(.87f,.88f,.038f);screw(.09f,.09f)
             }
             else->{

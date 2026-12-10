@@ -1,3 +1,5 @@
+> Historical design notes from earlier releases. For current behavior and changed limits, see [PREMIUM_EXPERIENCE.md](PREMIUM_EXPERIENCE.md).
+
 # Smart Music Library and radio branding
 
 ## Radio graphics

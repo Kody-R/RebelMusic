@@ -1,3 +1,5 @@
+> Historical design notes from earlier releases. For current behavior and changed limits, see [PREMIUM_EXPERIENCE.md](PREMIUM_EXPERIENCE.md).
+
 # Architecture
 
 `Core.kt`: models, authentication and URL helpers, account cache scope, quality and retry policy. `CredentialStore.kt`: existing Android Keystore encrypted credentials, streaming quality/cache and home preferences. `NavidromeApi.kt`: Subsonic REST calls, read-only fallback, playlist operations, favorites and ratings, metadata cache. `MetadataCache.kt`: hashed account/endpoint request keys, bounded disk storage and TTL. `PlaybackService.kt`: Media3 session, ExoPlayer, cache data source, prefetch, retry, queue snapshot/restore, diagnostics and history. `MusicViewModel.kt`: library paging/navigation, server mutations and media controller. `MainActivity.kt`: Compose screens and settings.

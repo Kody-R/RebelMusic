@@ -1,7 +1,9 @@
 package com.rebelmusic.app
 
-data class SmartRule(val id:String,val name:String,val query:String="",val genre:String="",val fromYear:Int=0,val toYear:Int=0,val minRating:Int=0,val favoritesOnly:Boolean=false,val format:String="",val sort:String="Title")
-fun smartMatches(r:SmartRule,s:Song):Boolean = (r.query.isBlank() || listOf(s.title,s.artist,s.album).any{it.contains(r.query,true)}) && (r.genre.isBlank() || s.genre.equals(r.genre,true)) && (r.fromYear==0 || s.year>=r.fromYear) && (r.toYear==0 || s.year in 1..r.toYear) && s.rating>=r.minRating && (!r.favoritesOnly || s.starred) && (r.format.isBlank() || s.suffix.equals(r.format,true))
+data class SmartRule(val id:String,val name:String,val query:String="",val genre:String="",val fromYear:Int=0,val toYear:Int=0,val minRating:Int=0,val favoritesOnly:Boolean=false,val format:String="",val sort:String="Title",val matchAny:Boolean=false,val folder:String="")
+fun smartMatches(r:SmartRule,s:Song):Boolean {
+    val checks=buildList {if(r.query.isNotBlank())add(listOf(s.title,s.artist,s.album).any{it.contains(r.query,true)});if(r.genre.isNotBlank())add(s.genre.equals(r.genre,true));if(r.fromYear!=0 || r.toYear!=0)add(s.year>0 && (r.fromYear==0 || s.year>=r.fromYear) && (r.toYear==0 || s.year<=r.toYear));if(r.minRating>0)add(s.rating>=r.minRating);if(r.favoritesOnly)add(s.starred);if(r.format.isNotBlank())add(s.suffix.equals(r.format,true))};return checks.isEmpty() || if(r.matchAny)checks.any{it}else checks.all{it}
+}
 fun smartResults(r:SmartRule,pool:List<Song>,limit:Int=200):List<Song>{val x=pool.filter{it.id.isNotBlank() && smartMatches(r,it)}.distinctBy{it.id};return when(r.sort){"Rating"->x.sortedByDescending{it.rating};"Least played"->x.sortedBy{it.playCount?:Int.MAX_VALUE};"Most played"->x.sortedByDescending{it.playCount?:-1};"Year"->x.sortedByDescending{it.year};else->x.sortedBy{it.title.lowercase()}}.take(limit.coerceIn(0,500))}
 data class ListenEvent(val id:String,val title:String,val artist:String,val album:String,val at:Long)
 data class ListenSummary(val plays:Int,val uniqueTracks:Int,val topTracks:List<Pair<String,Int>>,val topArtists:List<Pair<String,Int>>,val topAlbums:List<Pair<String,Int>>)
