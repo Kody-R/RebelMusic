@@ -40,8 +40,8 @@ class MusicViewModel(app: Application): AndroidViewModel(app) {
     var api by mutableStateOf<NavidromeApi?>(null); private set
     var accent by mutableStateOf(PremiumPreferences(app).accent);private set
     var keepAwake by mutableStateOf(PremiumPreferences(app).keepAwake);private set
-    fun setAccent(v:Long?){PremiumPreferences(getApplication<Application>()).accent=v;accent=v}
-    fun setKeepAwake(v:Boolean){PremiumPreferences(getApplication<Application>()).keepAwake=v;keepAwake=v}
+    fun updateAccent(v:Long?){PremiumPreferences(getApplication<Application>()).accent=v;accent=v}
+    fun updateKeepAwake(v:Boolean){PremiumPreferences(getApplication<Application>()).keepAwake=v;keepAwake=v}
     var theme by mutableStateOf(visualTheme(store.theme).id); private set
     var themeMotion by mutableStateOf(store.themeMotion); private set
     var page by mutableStateOf(Page("Home", "home")); private set
