@@ -1,77 +1,52 @@
-# RebelMusic v0.1.0
+# RebelMusic v0.2.0 — Personal Music Experience
 
-Native Android music streaming client for Navidrome and compatible Subsonic/OpenSubsonic servers. No additional server container is required. Written in Kotlin with Jetpack Compose, Material 3, Media3 ExoPlayer, OkHttp, and Coil.
+Native Kotlin / Jetpack Compose Android streaming client for Navidrome and compatible Subsonic servers. No extra server, Android Auto, Chromecast, or account service. Based on the original v0.1.0 project; same application ID (`com.rebelmusic.app`), min SDK 26, compile/target SDK 35. Existing Keystore-backed server credentials and theme settings are retained. Version code 2.
 
-## Quick start: build your APK on GitHub
+## Build the APK (recommended)
 
-1. Extract this ZIP. Open the `RebelMusic_v0.1.0` folder, which contains `settings.gradle.kts`, `app/` and `.github/`.
-2. Create an empty GitHub repository, or use your existing empty RebelMusic repository. Upload **the contents** of this folder to the root (include the hidden `.github` directory). With Git installed:
+1. Extract this ZIP and upload the contents of `RebelMusic_v0.2.0` to your repository root. Include `.github/workflows/android.yml`, `app`, `gradle`, and both Gradle Kotlin build files. Do not nest the project inside a second folder in the repository.
+2. If upgrading an existing repo, replace the old source files and old workflow; keep the `.git` directory. Commit and push.
+3. Go to Actions > RebelMusic Android APK > Run workflow. GitHub-hosted Ubuntu 24.04 provisions JDK 17 and Gradle 8.11.1, then finds SDK Manager from Android SDK's command-line tools (not just PATH). Tests run before APK compilation. The workflow prints Java/Gradle versions and full stack traces.
+4. Download `RebelMusic-v0.2.0-debug` from the successful run's Artifacts. Extract the APK and install it on your device. Android requires permission to install from your chosen file manager. The debug signing key on a fresh CI runner may differ from your prior APK; if Android refuses an update, back up any needed settings before uninstalling/reinstalling. No GitHub secrets needed.
 
-   ```bash
-   git init
-   git add .
-   git commit -m "RebelMusic v0.1.0"
-   git branch -M main
-   git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPO.git
-   git push -u origin main
-   ```
+**Build status:** The project has not been compiled with the Android SDK here. Standalone Kotlin checks and grammar checks passed; GitHub Actions is the first full build gate. See `docs/VALIDATION.md`.
 
-3. Open the repository's **Actions** tab, select **RebelMusic Android APK**, then **Run workflow** (or open the run triggered by your push).
-4. Once the workflow succeeds, open its Artifacts section, download `RebelMusic-v0.1.0-debug`, and extract `app-debug.apk`.
-5. Transfer the APK to your Galaxy A16 or other Android device. Tap it in Files and authorize installation from that source if prompted. Disable that permission afterward if desired.
+### Local Android Studio / CLI
 
-The workflow uses JDK 17, Gradle 8.11.1, Android SDK 35, runs the unit tests, and generates a debug APK. It needs no GitHub secrets. A debug APK is signed with a debug key; different CI machines may use different keys, so future builds can require uninstalling the prior debug build unless a persistent signing key is configured. Uninstalling erases local app settings. For a long-lived deployment, use a private persistent release signing key in a later release.
-
-## Connect to Navidrome
-
-- Verify Navidrome is running. Open its web UI from the phone's browser first.
-- Launch RebelMusic. Enter a local server URL, such as `http://192.168.1.100:4533` (replace with your actual server address and port). Use your Navidrome account credentials, not your CasaOS login unless they happen to be the same.
-- Optionally enter an HTTPS remote address, e.g. `https://music.example.com`. A reverse-proxy subpath such as `https://example.com/music` is supported. Do not append `/rest` or `/rest/ping.view`.
-- Choose local or remote using the switch. The first version does not automatically switch networks. Original quality requests untranscoded audio; capped quality requests a maximum bitrate, with actual transcoding controlled by the server.
-- If using cleartext HTTP on your trusted LAN, acknowledge the warning. Use trusted HTTPS for remote access. Never expose Navidrome to the public internet over HTTP. Self-signed or otherwise untrusted certificates are not bypassed.
-- Tap **Connect to server**. The application tests `ping`, saves the successful configuration, and opens the home screen.
-
-### Navidrome on CasaOS
-
-Use the host IP and Navidrome's published port (often 4533; verify in the CasaOS application settings). Do not use `localhost` from the phone: it refers to the phone itself. A `.local` name may not resolve reliably on every Android/network setup; the LAN IP is the simplest first test. For remote access, configure a valid HTTPS reverse proxy or private VPN and use its reachable address. Ensure the proxy forwards the original path and query string and supports long-lived audio streaming/range requests. No server-side code changes are required for a normal Navidrome installation.
-
-## Features
-
-- Connection wizard and settings: local/remote URLs, test-and-save, quality selection, encrypted saved password, disconnect.
-- Home: recently added albums and recently played albums reported by the server.
-- Library: artists, albums, tracks and genres; album and artist details; album sort modes; paged albums and songs; search.
-- Player: album artwork, mini-player, play/pause, next/previous, scrubbing, shuffle, repeat, queue management, add-to-queue, buffering and retry feedback.
-- Media3 foreground media service, audio focus, headphone-disconnect handling, background audio, system notification and media-session controls (Bluetooth/lock screen subject to device testing).
-- Persistent dark/light appearance; portrait and landscape player; adaptive album grid.
-
-## Local development
-
-Install Android Studio with SDK platform 35/build-tools 35.0.0 and JDK 17. Open this project root. The pinned build versions are AGP 8.9.2, Kotlin 2.1.20, Gradle 8.11.1. Use a local Gradle 8.11.1 installation or generate an official wrapper using that installation:
+Open the extracted project folder. Use JDK 17, SDK 35, build-tools 35.0.0, and Gradle 8.11.1. Android Studio should use that installed Gradle distribution. This source ZIP retains wrapper properties but does not include a wrapper JAR or scripts. To build from a terminal with Gradle installed on PATH:
 
 ```sh
-gradle wrapper --gradle-version 8.11.1 --distribution-type bin
-./gradlew :app:testDebugUnitTest :app:assembleDebug
+gradle --version
+gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
 ```
 
-Windows PowerShell (after wrapper generation): ` .\gradlew.bat :app:testDebugUnitTest :app:assembleDebug `.
+Generate the official wrapper locally if desired: `gradle wrapper --gradle-version 8.11.1`. The APK is at `app/build/outputs/apk/debug/app-debug.apk`. Never commit a real server password or private signing key.
 
-**Wrapper note:** `gradle/wrapper/gradle-wrapper.properties` is included for configuration only. The official wrapper JAR and launchers could not be generated in the source-generation environment; use the commands above or the CI workflow, which provisions the pinned Gradle version independently. Do not download wrapper JARs from untrusted sites. Android Studio can also select a local Gradle distribution from its Gradle settings.
+## Connect
 
-Install via Android Studio's Run button or `adb install -r app/build/outputs/apk/debug/app-debug.apk` (matching signing key required for an update).
+- Local URL example: `http://192.168.1.100:4533` (acknowledge cleartext only on a trusted network).
+- Optional remote URL example: `https://music.example.com` (valid TLS certificate). The two addresses must point to the SAME Navidrome library and user account. Do not put credentials in URLs. Automatic remote fallback only accepts HTTPS remote URLs; local HTTP requires the connection screen acknowledgment.
+- Enter your normal Navidrome username/password. The app uses Subsonic salted token authentication; passwords are encrypted at rest with Android Keystore. Choose Wi-Fi and cellular quality, then connect. Original requests the raw source; capped quality requests server transcoding. Actual format depends on server transcoding configuration.
 
-## Tests and verification status
+## Use the app
 
-- `tools/check-core.sh` (Kotlin CLI/JDK): six checks, all passed during source generation.
-- Kotlin PSI parser: all Kotlin and Gradle Kotlin source files checked for syntax; see `docs/VALIDATION.md`.
-- Eleven JUnit tests are included (six core, five HTTP/JSON tests using MockWebServer); the GitHub workflow runs these before generating the APK.
-- Full Android compilation, instrumented playback, and connection to a real Navidrome instance have not been tested here. No APK is supplied in this ZIP. See `docs/TEST_PLAN.md` for device acceptance tests.
+- Home: recently added, recently played, and most played albums; quick Favorites/Playlists buttons and recent-track history. Enable/disable the three album sections in Settings.
+- Library: albums, artists, songs, genres, favorites, decade ranges; album sorting and filter/sort loaded tracks. Album tracks are ordered by disc and track. Use Load more for paginated lists. Search debounces input by 350 ms.
+- Playlists: create, browse, rename, delete; use a track's three-dot menu to add to a playlist or remove from the current one. Removal checks the current server entry first. Server ownership rules apply. Playlist track reordering is not included.
+- Favorites and ratings: use track menus and album/artist detail actions. Track and album ratings support 0 (clear) to 5. Server implementations may reject unsupported album rating operations; errors are shown rather than fabricated locally.
+- Now Playing: album-art-derived background, swipe artwork left/right to skip, source codec/bitrate and requested quality, track actions, queue. Queue: play next, append, move up/down, remove, clear, select; shuffle and repeat.
+- Mini-player: stays visible while browsing and shows playback progress. System playback controls, background playback, audio focus and noisy-headphone handling are retained.
+- Recovery: service retries I/O playback errors up to four times with backoff; attempts alternate URL when configured. Pausing cancels pending retries. If retries exhaust, use Retry in the player. Tracks and position are saved periodically and on changes; restoration is paused (press Play to resume). Original position is best effort for streams without seek/range support.
+- Streaming: LRU cache 64–2048 MiB; changed limit takes effect after playback service restart. Prefetches up to 512 KiB of the next track on unmetered Wi-Fi. Cache eviction is automatic; this is not an offline-download manager. Network quality applies when constructing queues, restoring, retrying, and refreshing noncurrent items on network changes. A currently playing track is not forcibly interrupted just to change bitrate.
+- Diagnostics: player state, retry count, audio HTTP bytes, rolling transfer rate (not audio codec bitrate), cache space. Counters reset when the process restarts. These do not include all metadata/artwork traffic.
+- Recent tracks: local account-scoped history of up to 200 distinct tracks observed playing for about 30 seconds; sends a best-effort Subsonic scrobble. Recent/frequent album rails are server-provided. Short tracks and offline scrobbles are not guaranteed to appear.
 
-## Current boundaries
+## Security and troubleshooting
 
-This is an initial source release. Saved credentials and appearance persist, but queue and browsing state are not persisted across service/process termination. Playback can continue with the activity closed while the service is running. Search returns up to 30 matching artists/albums per request with song pagination; artist lists are fetched from the server as a single response. No offline downloads, playlist editing, favorites sync, scrobbling, lyrics, equalizer, Android Auto, Chromecast, or automatic server switching yet. Recently played albums reflect existing Navidrome history; this version does not submit play counts/scrobbles. Format support depends on Android decoding and Navidrome transcoding. The app is not an official Navidrome client.
+Remote HTTP is discouraged; prefer HTTPS. Stream URLs contain salted tokens and should never be copied into public logs. Cached audio and metadata are private application files, not separately encrypted. Clearing Android app storage removes them and credentials. Disconnect stops playback and forgets credentials; cache entries may remain until evicted or app storage is cleared. Do not use a shared or untrusted device for private libraries.
 
-## Security
+If GitHub fails with exit 127, open the exact failed step. The workflow now checks Gradle and SDK Manager separately. If dependencies or Kotlin compilation fail, copy the complete first error and stack trace. If playback fails, verify the Navidrome URL, account, server transcoder, certificate and connectivity; try Original or a lower cap.
 
-The password is encrypted with AES-GCM using an Android Keystore key. Subsonic-compatible requests carry a salted MD5 authentication token instead of the plaintext password. Treat tokens and generated stream/artwork URLs as credentials: do not log or share them. HTTP offers no transport confidentiality. Authentication tokens can appear in server/proxy access logs; configure those logs appropriately. TLS certificate checking is not disabled. Device backup is disabled in the manifest. The app does not request external file access.
+## Validation and known limits
 
-See [architecture](docs/ARCHITECTURE.md), [test plan](docs/TEST_PLAN.md), [validation](docs/VALIDATION.md), and [changelog](CHANGELOG.md).
+See `docs/TEST_PLAN.md` and `docs/VALIDATION.md`. This is a source-level implementation, not a device-certified build. Full seamless failover, transcoded stream seeking, server-specific album ratings, background recovery, and battery/memory improvements need physical-device testing. No Android Auto or Chromecast integration, no offline download manager. Large libraries use paging and lazy UI; track filtering applies to loaded data, not every song on the server. Cached responses expire after seven days and are bounded to 32 MiB. API mutation requests are not automatically replayed to avoid duplicate changes.

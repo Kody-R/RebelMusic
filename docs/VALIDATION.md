@@ -1,9 +1,8 @@
-# Validation record
+# v0.2.0 validation record
 
-Executed in the source-generation environment:
+Executed locally:
+- Kotlin CLI 1.9.0 compiled dependency-free `Core.kt` and `tools/CoreChecks.kt`: 11/11 checks passed (authentication, URL validation, playback time, salt, endpoint selection, network quality, failover/HTTPS rule, decade range, retry backoff and account scope).
+- Kotlin PSI grammar parsing of all `.kt` and `.kts` files: passed. Grammar validation is not dependency resolution or Android type checking.
+- Manifest/resource XML parsing, workflow YAML parsing, ZIP integrity and original-source file preservation checked.
 
-- Kotlin CLI 1.9.0 compiled the dependency-free core and test harness; all 6 checks passed: token test vector, URL path normalization, invalid URL rejection, duration formatting, salt generation, and local/remote selection.
-- Kotlin PSI parser checked all `.kt` and `.kts` files for grammar/syntax errors. This does not perform Android dependency resolution or type checking.
-- XML and workflow structure checked separately.
-
-Not executed: Gradle Android build, MockWebServer/JUnit suite, emulator/device tests, and live Navidrome integration. Android SDK, Gradle distribution and dependency downloads were unavailable in the environment. The workflow is configured to run unit tests and assemble the debug APK on GitHub-hosted runners. These are implementation-level source checks, not a certified release build.
+Not executed: full Gradle Android build, JUnit and MockWebServer suite, live Navidrome integration, emulator or physical-device playback. No Android SDK or Gradle installation is available here. CI runs the complete JVM test suite and debug APK build. MockWebServer tests are simulated API integration tests, not live server tests. Test device behavior before treating this version as stable.

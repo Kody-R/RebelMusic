@@ -26,11 +26,22 @@ import kotlinx.coroutines.isActive
 
 class MusicViewModel(app: Application): AndroidViewModel(app) {
     private val store = CredentialStore(app)
+    private val cache = MetadataCache(java.io.File(app.cacheDir,"metadata_v2"))
+    var homeSections by mutableStateOf(store.homeSections); private set
+    var cacheMb by mutableStateOf(store.cacheMb); private set
+    var mostPlayed by mutableStateOf<List<Album>>(emptyList()); private set
+    var message by mutableStateOf<String?>(null); private set
+    var playlistOptions by mutableStateOf<List<Playlist>>(emptyList()); private set
+    private val favoriteOverrides=mutableStateOf<Map<String,Boolean>>(emptyMap())
+    private val ratingOverrides=mutableStateOf<Map<String,Int>>(emptyMap())
+    var stats by mutableStateOf(""); private set
+    private var mutationJob: Job? = null
     var config by mutableStateOf(store.load()); private set
     var api by mutableStateOf<NavidromeApi?>(null); private set
     var theme by mutableStateOf(store.theme); private set
     var page by mutableStateOf(Page("Home", "home")); private set
     var recent by mutableStateOf<List<Album>>(emptyList()); private set
+    var cachedPage by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
     var connecting by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
@@ -48,7 +59,7 @@ class MusicViewModel(app: Application): AndroidViewModel(app) {
     }
     init {
         future.addListener({ runCatching { future.get() }.onSuccess { c -> controller=c; c.addListener(listener); ready=true; updatePlayback() }.onFailure { playback=playback.copy(error="Unable to connect to audio service.") } },ContextCompat.getMainExecutor(app))
-        viewModelScope.launch { while(true) { updatePlayback(); delay(400) } }
+        viewModelScope.launch { while(true) { if(playback.playing || playback.buffering) updatePlayback(); stats="${PlaybackStats.state} · ${PlaybackStats.retries.get()} retries · ${PlaybackStats.bytes.get()/1024} KiB downloaded · ${PlaybackStats.kbps.get()} kbps transfer · ${PlaybackStats.cached.get()/1024/1024} MiB cached"; delay(if(playback.playing) 1000 else 3000) } }
         config?.let { connect(it, false) }
     }
     fun changeTheme(value: String) { theme=value; store.theme=value }
@@ -68,29 +79,50 @@ class MusicViewModel(app: Application): AndroidViewModel(app) {
                 require(c.username.isNotBlank() && c.password.isNotEmpty())
                 if(c.local.isNotBlank()) normalizeAddress(c.local)
                 if(c.remote.isNotBlank()) normalizeAddress(c.remote)
-                val next=NavidromeApi(c); next.ping()
+                val next=try { NavidromeApi(c.copy(failover=false),cache=cache).also { it.ping() }; NavidromeApi(c,cache=cache) } catch(e:java.io.IOException) { if(e is ApiException) throw e; val alt=alternative(c); try { if(alt==null)throw e;NavidromeApi(alt,cache=cache).also{it.ping()} } catch(f:java.io.IOException){if(persist || f is ApiException)throw f;NavidromeApi(c,cache=cache)} }
+                if(config?.let { accountKey(it) } != accountKey(c) || config?.password != c.password) { controller?.stop(); controller?.clearMediaItems(); cache.clear(); favoriteOverrides.value=emptyMap();ratingOverrides.value=emptyMap() }
                 if(persist) store.save(c)
-                if(config != c) { controller?.stop(); controller?.clearMediaItems() }
                 config=c; api=next; stack.clear(); home()
             } catch(e: CancellationException) { throw e } catch(e: Exception) { connectionError=readable(e) }
             finally { if(isActive) connecting=false }
         }
     }
     fun disconnect() {
-        connectJob?.cancel(); job?.cancel(); controller?.stop(); controller?.clearMediaItems(); store.clear(); config=null; api=null; stack.clear(); recent=emptyList(); page=Page("Home","home"); busy=false; connecting=false; error=null; connectionError=null
+        connectJob?.cancel(); job?.cancel(); mutationJob?.cancel(); cache.clear();favoriteOverrides.value=emptyMap();ratingOverrides.value=emptyMap(); controller?.stop(); controller?.clearMediaItems(); store.clear(); config=null; api=null; stack.clear(); recent=emptyList(); page=Page("Home","home"); busy=false; connecting=false; error=null; connectionError=null
     }
     private fun load(target: Page, push: Boolean = false, append: Boolean = false, action: suspend (NavidromeApi) -> Page) {
         val server=api ?: return
         job?.cancel(); if(push) stack.add(page) else if(!append) stack.clear()
-        page=target; error=null; busy=true
+        page=target; error=null; busy=true; cachedPage=false;server.servedCached=false
         job=viewModelScope.launch {
-            try { page=action(server) }
+            try { page=action(server);cachedPage=server.servedCached }
             catch(e: CancellationException) { throw e }
             catch(e: Exception) { error=readable(e) }
             finally { if(isActive) busy=false }
         }
     }
-    fun home() { recent=emptyList(); val p=Page("Home","home"); load(p) { a -> val albums=a.albums("newest"); recent=try { a.albums("recent",size=12) } catch(e: CancellationException) { throw e } catch(_: Exception) { emptyList() }; p.copy(data=Mix(albums=albums)) } }
+    fun home() { recent=emptyList(); mostPlayed=emptyList(); val p=Page("Home","home"); load(p) { a ->
+        val albums=if("Newest" in homeSections) a.albums("newest") else emptyList()
+        if("Recent" in homeSections) recent=try{a.albums("recent",size=12)}catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}
+        if("Most played" in homeSections) mostPlayed=try{a.albums("frequent",size=12)}catch(e:CancellationException){throw e}catch(_:Exception){emptyList()}
+        p.copy(data=Mix(albums=albums)) } }
+    fun changeSection(name:String){homeSections=if(name in homeSections)homeSections-name else homeSections+name;store.homeSections=homeSections;if(api!=null)home()}
+    fun changeCache(value:Int){cacheMb=value;store.cacheMb=value;message="Cache limit applies after the playback service restarts."}
+    fun dismissMessage(){message=null}
+    fun playlists(){val p=Page("Playlists","playlists");load(p){p.copy(data=Mix(playlists=it.playlists()))}}
+    fun playlist(p:Playlist){val target=Page(p.name,"playlist",p.id);load(target,true){target.copy(data=it.playlist(p.id))}}
+    fun history(){val c=config?:return;val p=Page("Recently played tracks","history");load(p){val raw=getApplication<Application>().getSharedPreferences("history_v2",android.content.Context.MODE_PRIVATE).getString(accountKey(c),"[]");val arr=org.json.JSONArray(raw);val tracks=(0 until arr.length()).map{val o=arr.getJSONObject(it);Song(o.getString("id"),o.optString("title"),o.optString("artist"),o.optString("album"),o.optString("cover").takeIf{it.isNotBlank()},0,o.optString("suffix"),o.optInt("bitrate"),0)};p.copy(data=Mix(songs=tracks))}}
+    fun favorites(){val p=Page("Favorites","favorites");load(p){p.copy(data=it.favorites())}}
+    fun decade(year:Int){val p=Page("${year}s","decade",year.toString());load(p){val x=it.decade(year);p.copy(data=Mix(albums=x),offset=x.size,more=x.size==48)}}
+    private fun mutate(action:suspend(NavidromeApi)->Unit, after:()->Unit={retry()}){val a=api?:return;if(mutationJob?.isActive==true){message="Another library update is in progress.";return};mutationJob=viewModelScope.launch{try{action(a);message="Saved to server";after()}catch(e:CancellationException){throw e}catch(e:Exception){message=readable(e)}}}
+    fun createPlaylist(name:String){if(name.isNotBlank())mutate({it.createPlaylist(name.trim())},{playlists()})}
+    fun renamePlaylist(id:String,name:String){if(name.isNotBlank())mutate({it.renamePlaylist(id,name.trim())},{playlists()})}
+    fun deletePlaylist(id:String){mutate({it.deletePlaylist(id)},{playlists()})}
+    fun addToPlaylist(id:String,song:String){mutate({it.addToPlaylist(id,song)},{})}
+    fun removeFromPlaylist(id:String,index:Int,songId:String){mutate({it.removeFromPlaylistChecked(id,index,songId)})}
+    fun favorite(id:String,kind:String,value:Boolean){mutate({it.star(id,kind,value)},{favoriteOverrides.value=favoriteOverrides.value+(id to value);retry()})}
+    fun rate(id:String,value:Int){mutate({it.rate(id,value)},{ratingOverrides.value=ratingOverrides.value+(id to value);retry()})}
+    fun fetchPlaylists(){val a=api?:return;playlistOptions=emptyList();viewModelScope.launch{try{playlistOptions=a.playlists()}catch(e:CancellationException){throw e}catch(e:Exception){message=readable(e)}}}
     fun albums(type: String = "alphabeticalByName") { val p=Page("Albums","albums",type); load(p) { val x=it.albums(type); p.copy(data=Mix(albums=x),offset=x.size,more=x.size==48) } }
     fun artists() { val p=Page("Artists","artists"); load(p) { p.copy(data=Mix(artists=it.artists())) } }
     fun songs() { val p=Page("Songs","songs"); load(p) { val x=it.search("",songsOnly=true); p.copy(data=x,offset=x.songs.size,more=x.songs.size==100) } }
@@ -102,13 +134,17 @@ class MusicViewModel(app: Application): AndroidViewModel(app) {
     fun back(): Boolean { if(stack.isEmpty()) return false; job?.cancel(); page=stack.removeAt(stack.lastIndex); error=null; busy=false; return true }
     fun hasBack()=stack.isNotEmpty()
     fun more() { val p=page; if(busy || !p.more) return; load(p,append=true) { a -> when(p.kind) {
-        "albums" -> { val x=a.albums(p.id,p.offset); p.copy(data=p.data.copy(albums=(p.data.albums+x).distinctBy { it.id }),offset=p.offset+x.size,more=x.size==48) }
+        "albums","decade" -> { val x=if(p.kind=="decade") a.decade(p.id.toInt(),p.offset) else a.albums(p.id,p.offset); p.copy(data=p.data.copy(albums=(p.data.albums+x).distinctBy { it.id }),offset=p.offset+x.size,more=x.size==48) }
         "songs","search","genre" -> { val x=if(p.kind=="genre") a.genre(p.id,p.offset) else a.search(p.id,p.offset,true).songs; p.copy(data=p.data.copy(songs=(p.data.songs+x).distinctBy { it.id }),offset=p.offset+x.size,more=x.size==100) }
         else -> p.copy(more=false)
     } } }
-    fun retry() { val p=page; when(p.kind) { "home"->home(); "albums"->albums(p.id); "artists"->artists(); "songs"->songs(); "genres"->genres(); "search"->search(p.id); "album"->load(p,append=true){p.copy(data=it.album(p.id))}; "artist"->load(p,append=true){p.copy(data=it.artist(p.id))}; "genre"->load(p,append=true){ val x=it.genre(p.id);p.copy(data=Mix(songs=x),offset=x.size,more=x.size==100) } } }
-    private fun item(song: Song, a: NavidromeApi): MediaItem = MediaItem.Builder().setMediaId(song.id).setUri(a.stream(song.id)).setMediaMetadata(MediaMetadata.Builder().setTitle(song.title).setArtist(song.artist).setAlbumTitle(song.album).setArtworkUri(a.cover(song.cover)?.let { Uri.parse(it) }).build()).build()
-    fun play(songs: List<Song>, index: Int=0, shuffle: Boolean=false) { val a=api ?: return; val c=controller ?: return; if(songs.isEmpty() || index !in songs.indices) return; c.shuffleModeEnabled=shuffle; c.setMediaItems(songs.map { item(it,a) },index,0L); c.prepare(); c.play(); updatePlayback() }
+    fun retry() { val p=page; when(p.kind) { "home"->home(); "history"->history(); "playlists"->playlists(); "favorites"->favorites(); "decade"->decade(p.id.toInt()); "playlist"->load(p,append=true){p.copy(data=it.playlist(p.id))}; "albums"->albums(p.id); "artists"->artists(); "songs"->songs(); "genres"->genres(); "search"->search(p.id); "album"->load(p,append=true){p.copy(data=it.album(p.id))}; "artist"->load(p,append=true){p.copy(data=it.artist(p.id))}; "genre"->load(p,append=true){ val x=it.genre(p.id);p.copy(data=Mix(songs=x),offset=x.size,more=x.size==100) } } }
+    private fun item(song: Song, a: NavidromeApi): MediaItem = songItem(song,NavidromeApi(a.config.copy(bitrate=qualityFor(a.config,cellular(getApplication<Application>())))))
+    fun playNext(song:Song){val a=api?:return;val c=controller?:return;if(c.mediaItemCount==0)play(listOf(song)) else c.addMediaItem((c.currentMediaItemIndex+1).coerceIn(0,c.mediaItemCount),item(song,a));updatePlayback()}
+    fun move(from:Int,to:Int){controller?.let{if(from in 0 until it.mediaItemCount && to in 0 until it.mediaItemCount)it.moveMediaItem(from,to)};updatePlayback()}
+    fun clearQueue(){controller?.stop();controller?.clearMediaItems();updatePlayback()}
+    fun currentSong():Song? {val m=playback.queue.getOrNull(playback.index)?:return null;val d=m.mediaMetadata;return Song(m.mediaId,d.title?.toString().orEmpty(),d.artist?.toString().orEmpty(),d.albumTitle?.toString().orEmpty(),d.extras?.getString("cover"),0,d.extras?.getString("suffix").orEmpty(),d.extras?.getInt("bitrate")?:0,0,starred=favoriteOverrides.value[m.mediaId]?:d.extras?.getBoolean("starred")?:false,rating=ratingOverrides.value[m.mediaId]?:d.extras?.getInt("rating")?:0)}
+    fun play(songs: List<Song>, index: Int=0, shuffle: Boolean=false) { val a=api ?: return; val c=controller ?: return; if(songs.isEmpty() || index !in songs.indices) return; val streamApi=NavidromeApi(a.config.copy(bitrate=qualityFor(a.config,cellular(getApplication<Application>())))); c.shuffleModeEnabled=shuffle; c.setMediaItems(songs.map { songItem(it,streamApi) },index,0L); c.prepare(); c.play(); updatePlayback() }
     fun enqueue(song: Song) { val a=api ?: return; val c=controller ?: return; if(c.mediaItemCount==0) play(listOf(song)) else c.addMediaItem(item(song,a)); updatePlayback() }
     fun toggle() { controller?.let { if(it.playWhenReady && it.playbackState!=Player.STATE_ENDED) it.pause() else { if(it.playbackState==Player.STATE_ENDED) it.seekToDefaultPosition(); if(it.playbackState==Player.STATE_IDLE) it.prepare(); it.play() } }; updatePlayback() }
     fun next() { controller?.seekToNextMediaItem(); updatePlayback() }
@@ -120,5 +156,5 @@ class MusicViewModel(app: Application): AndroidViewModel(app) {
     fun remove(i: Int) { controller?.let { if(i in 0 until it.mediaItemCount) it.removeMediaItem(i) }; updatePlayback() }
     fun retryPlayback() { controller?.prepare(); controller?.play(); updatePlayback() }
     private fun updatePlayback() { val c=controller ?: return; val m=c.mediaMetadata; playback=Playback(m.title?.toString().orEmpty(),m.artist?.toString().orEmpty(),m.artworkUri?.toString(),c.playWhenReady && c.playbackState!=Player.STATE_ENDED && c.playerError==null,c.currentPosition.coerceAtLeast(0),c.duration.coerceAtLeast(0),c.playbackState==Player.STATE_BUFFERING,c.shuffleModeEnabled,c.repeatMode,(0 until c.mediaItemCount).map { c.getMediaItemAt(it) },if(c.mediaItemCount>0)c.currentMediaItemIndex else -1,c.playerError?.let { "Playback failed (${it.errorCodeName}). Check the connection or try another bitrate." }) }
-    override fun onCleared() { controller?.removeListener(listener); MediaController.releaseFuture(future); super.onCleared() }
+    override fun onCleared() { mutationJob?.cancel(); controller?.removeListener(listener); MediaController.releaseFuture(future); super.onCleared() }
 }

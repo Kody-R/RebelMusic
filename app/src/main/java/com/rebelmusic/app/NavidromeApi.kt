@@ -10,8 +10,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class ApiException(message: String): IOException(message)
-class NavidromeApi(val config: ServerConfig, private val http: OkHttpClient = client) {
+class NavidromeApi(val config: ServerConfig, private val http: OkHttpClient = client, private val cache: MetadataCache? = null) {
     companion object { val client = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build() }
+    @Volatile var servedCached = false
     private val base = config.address.toHttpUrl()
     private val salt = newSalt()
     private val token = authToken(config.password, salt)
@@ -24,8 +25,9 @@ class NavidromeApi(val config: ServerConfig, private val http: OkHttpClient = cl
     }
     fun stream(id: String): String = if (config.bitrate == 0) url("stream", "id" to id, "format" to "raw") else url("stream", "id" to id, "maxBitRate" to config.bitrate.toString())
     fun cover(id: String?, size: Int = 400): String? = id?.takeIf { it.isNotBlank() }?.let { url("getCoverArt", "id" to it, "size" to size.toString()) }
-    private suspend fun request(method: String, vararg params: Pair<String,String>): JSONObject = withContext(Dispatchers.IO) {
+    private suspend fun direct(method: String, vararg params: Pair<String,String>): JSONObject = withContext(Dispatchers.IO) {
         http.newCall(Request.Builder().url(url(method,*params)).build()).execute().use { r ->
+            if (r.code in listOf(408,429,500,502,503,504)) throw IOException("Temporary server failure (HTTP ${r.code})")
             if (!r.isSuccessful) throw ApiException("Server returned HTTP ${r.code}. Check the server address and reverse proxy.")
             val raw = r.body?.string() ?: throw ApiException("Empty server response.")
             val root = try { JSONObject(raw).getJSONObject("subsonic-response") } catch (_: Exception) { throw ApiException("Response is not a Subsonic API result. Check the server URL.") }
@@ -33,6 +35,38 @@ class NavidromeApi(val config: ServerConfig, private val http: OkHttpClient = cl
             root
         }
     }
+    private suspend fun request(method: String, vararg params: Pair<String,String>): JSONObject {
+        val read = method.startsWith("get") || method == "search3"
+        val key = accountKey(config)+method+params.joinToString(""){"${it.first.length}:${it.first}${it.second.length}:${it.second}"}
+        return withContext(Dispatchers.IO) {
+            try {
+                val result = try { direct(method,*params) } catch(e: IOException) {
+                    if(e is ApiException || (!read && method != "ping")) throw e
+                    val alt = alternative(config) ?: throw e
+                    NavidromeApi(alt,http).direct(method,*params)
+                }
+                if(read) cache?.put(key,result)
+                else if(method!="ping" && method!="scrobble") cache?.clear()
+                result
+            } catch(e: IOException) {
+                if(!read || e is ApiException) throw e
+                (cache?.get(key) ?: throw e).also{servedCached=true}
+            }
+        }
+    }
+    suspend fun playlists(): List<Playlist> = request("getPlaylists").optJSONObject("playlists").objects("playlist").map { Playlist(it.getString("id"),it.optString("name"),it.optInt("songCount"),it.optString("owner")) }
+    suspend fun playlist(id:String): Mix = Mix(songs=request("getPlaylist","id" to id).getJSONObject("playlist").objects("entry").map(::parseSong))
+    suspend fun createPlaylist(name:String) { request("createPlaylist","name" to name) }
+    suspend fun renamePlaylist(id:String,name:String) { request("updatePlaylist","playlistId" to id,"name" to name) }
+    suspend fun addToPlaylist(id:String,song:String) { request("updatePlaylist","playlistId" to id,"songIdToAdd" to song) }
+    suspend fun removeFromPlaylist(id:String,index:Int) { request("updatePlaylist","playlistId" to id,"songIndexToRemove" to index.toString()) }
+    suspend fun removeFromPlaylistChecked(id:String,index:Int,expectedSong:String) { val current=direct("getPlaylist","id" to id).getJSONObject("playlist").objects("entry");if(current.getOrNull(index)?.optString("id")!=expectedSong)throw ApiException("Playlist changed on the server. Refresh before removing a track.");removeFromPlaylist(id,index) }
+    suspend fun deletePlaylist(id:String) { request("deletePlaylist","id" to id) }
+    suspend fun favorites(): Mix { val r=request("getStarred2").optJSONObject("starred2"); return Mix(r.objects("album").map(::parseAlbum),r.objects("artist").map(::parseArtist),r.objects("song").map(::parseSong)) }
+    suspend fun star(id:String,kind:String,value:Boolean) { request(if(value) "star" else "unstar",(when(kind){"album"->"albumId";"artist"->"artistId";else->"id"}) to id) }
+    suspend fun rate(id:String,rating:Int) { require(rating in 0..5); request("setRating","id" to id,"rating" to rating.toString()) }
+    suspend fun decade(year:Int,offset:Int=0): List<Album> { val (from,to)=decadeRange(year); return request("getAlbumList2","type" to "byYear","fromYear" to from.toString(),"toYear" to to.toString(),"size" to "48","offset" to offset.toString()).optJSONObject("albumList2").objects("album").map(::parseAlbum) }
+    suspend fun scrobble(id:String) { request("scrobble","id" to id,"submission" to "true") }
     suspend fun ping() { request("ping") }
     suspend fun albums(type: String = "newest", offset: Int = 0, size: Int = 48): List<Album> = request("getAlbumList2", "type" to type, "size" to size.toString(), "offset" to offset.toString()).optJSONObject("albumList2").objects("album").map(::parseAlbum)
     suspend fun album(id: String): Mix { val a = request("getAlbum", "id" to id).getJSONObject("album"); return Mix(albums=listOf(parseAlbum(a)), songs=a.objects("song").map(::parseSong)) }
@@ -47,6 +81,6 @@ class NavidromeApi(val config: ServerConfig, private val http: OkHttpClient = cl
 }
 internal fun JSONObject?.objects(key: String): List<JSONObject> { val a = this?.optJSONArray(key) ?: return emptyList(); return (0 until a.length()).mapNotNull { a.optJSONObject(it) } }
 private fun JSONObject.coverId() = optString("coverArt").takeIf { it.isNotBlank() && it != "null" }
-internal fun parseAlbum(o: JSONObject) = Album(o.getString("id"), o.optString("name",o.optString("title","Unknown album")), o.optString("artist","Unknown artist"), o.coverId(), o.optInt("year"), o.optInt("songCount"))
-internal fun parseArtist(o: JSONObject) = Artist(o.getString("id"),o.optString("name","Unknown artist"),o.coverId(),o.optInt("albumCount"))
-internal fun parseSong(o: JSONObject) = Song(o.getString("id"),o.optString("title","Unknown track"),o.optString("artist","Unknown artist"),o.optString("album",""),o.coverId(),o.optInt("duration"),o.optString("suffix"),o.optInt("bitRate"),o.optInt("track"))
+internal fun parseAlbum(o: JSONObject) = Album(o.getString("id"), o.optString("name",o.optString("title","Unknown album")), o.optString("artist","Unknown artist"), o.coverId(), o.optInt("year"), o.optInt("songCount"),o.optString("starred").let{it.isNotBlank() && it!="null"},o.optInt("userRating"))
+internal fun parseArtist(o: JSONObject) = Artist(o.getString("id"),o.optString("name","Unknown artist"),o.coverId(),o.optInt("albumCount"),o.optString("starred").let{it.isNotBlank() && it!="null"})
+internal fun parseSong(o: JSONObject) = Song(o.getString("id"),o.optString("title","Unknown track"),o.optString("artist","Unknown artist"),o.optString("album",""),o.coverId(),o.optInt("duration"),o.optString("suffix"),o.optInt("bitRate"),o.optInt("track"),o.optInt("discNumber",1),o.optInt("year"),o.optString("genre"),o.optString("starred").let{it.isNotBlank() && it!="null"},o.optInt("userRating"))

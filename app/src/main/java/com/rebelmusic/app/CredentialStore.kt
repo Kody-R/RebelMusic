@@ -25,15 +25,21 @@ class CredentialStore(context: Context) {
     fun save(c: ServerConfig) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE,key()) }
         val secret = encode(cipher.doFinal(c.password.toByteArray(Charsets.UTF_8)))
-        check(prefs.edit().putString("local",c.local).putString("remote",c.remote).putBoolean("useRemote",c.useRemote).putString("username",c.username).putString("secret",secret).putString("iv",encode(cipher.iv)).putInt("bitrate",c.bitrate).commit()) { "Unable to save settings." }
+        check(prefs.edit().putString("local",c.local).putString("remote",c.remote).putBoolean("useRemote",c.useRemote).putString("username",c.username).putString("secret",secret).putString("iv",encode(cipher.iv)).putInt("bitrate",c.bitrate).putInt("cellularBitrate",c.cellularBitrate).putBoolean("failover",c.failover).commit()) { "Unable to save settings." }
     }
     fun load(): ServerConfig? = runCatching {
         val secret = prefs.getString("secret",null) ?: return null
         val iv = prefs.getString("iv",null) ?: return null
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,decode(iv))) }
-        ServerConfig(prefs.getString("local","")!!,prefs.getString("remote","")!!,prefs.getBoolean("useRemote",false),prefs.getString("username","")!!,String(cipher.doFinal(decode(secret)),Charsets.UTF_8),prefs.getInt("bitrate",0))
+        ServerConfig(prefs.getString("local","")!!,prefs.getString("remote","")!!,prefs.getBoolean("useRemote",false),prefs.getString("username","")!!,String(cipher.doFinal(decode(secret)),Charsets.UTF_8),prefs.getInt("bitrate",0),prefs.getInt("cellularBitrate",192),prefs.getBoolean("failover",true))
     }.getOrNull()
     fun clear() { prefs.edit().remove("secret").remove("iv").remove("username").remove("local").remove("remote").remove("useRemote").remove("bitrate").apply() }
+    var cacheMb: Int
+        get() = prefs.getInt("cacheMb",256)
+        set(value) { prefs.edit().putInt("cacheMb",value.coerceIn(64,2048)).apply() }
+    var homeSections: Set<String>
+        get() = prefs.getStringSet("homeSections",setOf("Recent","Most played","Newest"))!!.toSet()
+        set(value) { prefs.edit().putStringSet("homeSections",value.toSet()).apply() }
     var theme: String
         get() = prefs.getString("theme","Dark") ?: "Dark"
         set(value) { prefs.edit().putString("theme",value).apply() }

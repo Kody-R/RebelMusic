@@ -8,29 +8,50 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.11.1'
+          cache-provider: basic
+      - name: Verify build environment
+        shell: bash
+        run: |
+          java -version
+          command -v gradle
+          gradle --version
+          test -f settings.gradle.kts
+          echo "Android SDK: ${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
       - name: Install Android SDK
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - name: Unit tests and APK
-        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
+        shell: bash
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK"
+          MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$MANAGER" ]]; then
+            MANAGER=$(find "$SDK/cmdline-tools" -type f -name sdkmanager -print -quit)
+          fi
+          test -x "$MANAGER" || { echo 'Android sdkmanager not found'; exit 1; }
+          "$MANAGER" 'platforms;android-35' 'build-tools;35.0.0' 'platform-tools'
+      - name: Unit tests and API integration tests
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
+      - name: Build APK
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
-          name: RebelMusic-v0.1.0-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: RebelMusic-v0.2.0-debug
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
       - name: Upload test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: unit-test-reports
           path: app/build/reports/tests/
