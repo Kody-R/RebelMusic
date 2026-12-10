@@ -54,3 +54,9 @@ Run the per-theme device checklist in `PLAYER_LAYOUTS.md`. Verify previous/next 
 ## v0.5.2 visual refinement
 
 Follow `VISUAL_REFINEMENT.md` for all-theme acceptance checks. Regression checks cover theme dimension mapping, progress bounds and non-finite spectrum data. Screenshot comparisons and device performance tests are manual and remain pending.
+
+## v0.6.0 checks on device
+- Visit Radio under light/dark and retro themes; confirm all station logos are legible, transparent and correctly mapped; tune a station, switch to normal playback, and test internet radio logo.
+- Open Smart Music Library from Home, Search and Playlists; create/edit/delete a local rule, refresh, test combined filters, play and shuffle; test network loss.
+- Let a song play through the existing qualifying checkpoint, refresh stats, compare period results and account isolation. Restart app and verify rule/event persistence. Check recommendation exclusions and empty results.
+- Run Gradle 8.12.1 CI and all unit/API tests; confirm install and playback with existing credentials/settings.

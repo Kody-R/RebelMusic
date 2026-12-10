@@ -45,6 +45,10 @@ fun main() {
         ,"Equipment and artwork groups" to {check(PlayerFace.entries.count{polishSpec(it).equipment}==7)}
         ,"Progress clamps safely" to {check(progressFraction(-1,100)==0f);check(progressFraction(200,100)==1f);check(progressFraction(0,0)==0f);check(progressFraction(50,100)==.5f)}
         ,"Spectrum clamps finite values" to {check(spectrumLevel(Float.NaN)==0f);check(spectrumLevel(Float.POSITIVE_INFINITY)==0f);check(spectrumLevel(-.1f)==0f);check(spectrumLevel(1.1f)==1f);check(spectrumLevel(.4f)==.4f)}
+        ,"Smart rules combine" to {val r=SmartRule("a","A",query="artist",genre="Rock",fromYear=1990,toYear=1999,minRating=4,favoritesOnly=true,format="FLAC");check(smartMatches(r,track));check(!smartMatches(r,track.copy(year=2000)));check(!smartMatches(r,track.copy(starred=false)))}
+        ,"Smart results deduplicate and sort" to {val r=SmartRule("a","A",sort="Rating");check(smartResults(r,listOf(track,track,track.copy(id="2",rating=5)),1).map{it.id}==listOf("2"))}
+        ,"Listening summary period and repeats" to {val e=ListenEvent("1","Track","Artist","Album",100);val x=listenSummary(listOf(e,e.copy(at=200),e.copy(id="2",at=50)),100);check(x.plays==2 && x.uniqueTracks==1 && x.topArtists==listOf("Artist" to 2))}
+        ,"Discovery prioritizes familiar artists, excludes heard tracks" to {val e=ListenEvent("1","Track","Artist","Album",100);check(recommendedSongs(listOf(track,track.copy(id="2",artist="Other"),track.copy(id="3")),listOf(e)).map{it.id}==listOf("3","2"))}
     )
     checks.forEach { (name,run)->run();println("PASS $name") };println("${checks.size}/${checks.size} checks passed")
 }

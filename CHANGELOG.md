@@ -1,3 +1,13 @@
+# v0.6.0 — Smart Music Library & Radio Branding
+
+- Ten original transparent optimized station logo resources, category-based mapping, active radio and mini-player branding.
+- Saved, refreshable smart playlist rules, advanced candidate filtering, play/shuffle and local recommendations.
+- Account-separated SQLite listening events and period-based summaries, basic Rewind.
+- Gradle 8.12.1 in CI and wrapper configuration; application version code 8.
+- Four additional standalone and JUnit smart-library checks.
+- No changes to DSP, theme layouts or Navidrome API client. Playback service adds an asynchronous listening-event write at the existing qualifying scrobble checkpoint.
+- Full Android build and device validation pending.
+
 # v0.5.2 — Visual Refinement
 
 - Retained all thirteen independent Now Playing compositions and stable theme IDs.

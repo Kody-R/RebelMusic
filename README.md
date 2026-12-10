@@ -1,4 +1,13 @@
-# RebelMusic v0.5.2 — Visual Refinement
+# RebelMusic v0.6.0 — Smart Music Library & Radio Branding
+
+## New in v0.6.0
+
+The Radio screen now uses ten original station logos, packaged as transparent 512 × 512 WebP resources. Decade presets share the Decade Radio badge; artist, genre, custom and direct internet stations use their category badge. Active radio and the mini-player also use the station logo. All 13 independent themes remain intact.
+
+Open **Smart Music Library → Explore** on Home, Search or Playlists. Create local smart rules, combine title/artist/album, genre, year, rating, favorite and format filters, refresh results, and play or shuffle the mix. Recommendations prioritize familiar artists among sampled unplayed tracks. Listening insights summarize qualifying local plays since this release (7 days, 30 days, this year, or all retained history), with a basic Rewind report. No external recommendation service is needed. See `docs/SMART_LIBRARY.md` for limits.
+
+Gradle 8.12.1 replaces 8.11.1 in CI and wrapper properties; Kotlin, AGP and Media3 remain pinned. The Gradle warning may persist because 8.12.1 is not the newest release. Full Android compilation and runtime checks are pending.
+
 
 ## New in v0.5.2
 
@@ -25,7 +34,7 @@ Server internet stations can be played directly when they point to a compatible 
 
 ## Build and test
 
-Upload the contents of the extracted project (including hidden `.github` and `tools`) to the repository root. Run **RebelMusic Android APK**. Download `RebelMusic-v0.5.2-debug` after successful CI. Existing Maven Central mirror, Gradle 8.11.1, AGP 8.9.2, JDK 17, SDK 35, two workers and HTTP 429 retry policy are retained. Run `bash tools/check-core.sh` with a local Kotlin compiler for standalone core checks. Full Android compilation and actual Navidrome/device tests remain pending. No official wrapper JAR is bundled; CI installs Gradle explicitly. See `docs/VALIDATION.md` and `docs/TEST_PLAN.md`.
+Upload the contents of the extracted project (including hidden `.github` and `tools`) to the repository root. Run **RebelMusic Android APK**. Download `RebelMusic-v0.6.0-debug` after successful CI. Existing Maven Central mirror, Gradle 8.12.1, AGP 8.9.2, JDK 17, SDK 35, two workers and HTTP 429 retry policy are retained. Run `bash tools/check-core.sh` with a local Kotlin compiler for standalone core checks. Full Android compilation and actual Navidrome/device tests remain pending. No official wrapper JAR is bundled; CI installs Gradle explicitly. See `docs/VALIDATION.md` and `docs/TEST_PLAN.md`.
 
 ---
 
@@ -41,7 +50,7 @@ From Now Playing, open **EQ**, **Lyrics**, **Sleep** or **Signal path**. Audio L
 
 ## Build
 
-Extract the project; commit all files including `.github/` and `tools/` to GitHub. Run **RebelMusic Android APK**. Artifact: `RebelMusic-v0.5.2-debug`. CI provisions JDK 17, Gradle 8.11.1 and SDK 35, runs unit/API tests before APK assembly. Both plugin and dependency repositories prioritize the Google-hosted Central mirror; workers limited to two. The CI helper retries only when logs show HTTP 429, up to three attempts. No secrets needed for debug builds. No Android Auto or Chromecast. The official wrapper JAR is not bundled; use installed Gradle or CI.
+Extract the project; commit all files including `.github/` and `tools/` to GitHub. Run **RebelMusic Android APK**. Artifact: `RebelMusic-v0.6.0-debug`. CI provisions JDK 17, Gradle 8.12.1 and SDK 35, runs unit/API tests before APK assembly. Both plugin and dependency repositories prioritize the Google-hosted Central mirror; workers limited to two. The CI helper retries only when logs show HTTP 429, up to three attempts. No secrets needed for debug builds. No Android Auto or Chromecast. The official wrapper JAR is not bundled; use installed Gradle or CI.
 
 Original v0.2.0 setup and usage reference (version labels updated):
 
@@ -53,21 +62,21 @@ Native Kotlin / Jetpack Compose Android streaming client for Navidrome and compa
 
 1. Extract this ZIP and upload the contents of `RebelMusic_v0.5.1` to your repository root. Include `.github/workflows/android.yml`, `app`, `gradle`, and both Gradle Kotlin build files. Do not nest the project inside a second folder in the repository.
 2. If upgrading an existing repo, replace the old source files and old workflow; keep the `.git` directory. Commit and push.
-3. Go to Actions > RebelMusic Android APK > Run workflow. GitHub-hosted Ubuntu 24.04 provisions JDK 17 and Gradle 8.11.1, then finds SDK Manager from Android SDK's command-line tools (not just PATH). Tests run before APK compilation. The workflow prints Java/Gradle versions and full stack traces.
-4. Download `RebelMusic-v0.5.2-debug` from the successful run's Artifacts. Extract the APK and install it on your device. Android requires permission to install from your chosen file manager. The debug signing key on a fresh CI runner may differ from your prior APK; if Android refuses an update, back up any needed settings before uninstalling/reinstalling. No GitHub secrets needed.
+3. Go to Actions > RebelMusic Android APK > Run workflow. GitHub-hosted Ubuntu 24.04 provisions JDK 17 and Gradle 8.12.1, then finds SDK Manager from Android SDK's command-line tools (not just PATH). Tests run before APK compilation. The workflow prints Java/Gradle versions and full stack traces.
+4. Download `RebelMusic-v0.6.0-debug` from the successful run's Artifacts. Extract the APK and install it on your device. Android requires permission to install from your chosen file manager. The debug signing key on a fresh CI runner may differ from your prior APK; if Android refuses an update, back up any needed settings before uninstalling/reinstalling. No GitHub secrets needed.
 
 **Build status:** The project has not been compiled with the Android SDK here. Standalone Kotlin checks and grammar checks passed; GitHub Actions is the first full build gate. See `docs/VALIDATION.md`.
 
 ### Local Android Studio / CLI
 
-Open the extracted project folder. Use JDK 17, SDK 35, build-tools 35.0.0, and Gradle 8.11.1. Android Studio should use that installed Gradle distribution. This source ZIP retains wrapper properties but does not include a wrapper JAR or scripts. To build from a terminal with Gradle installed on PATH:
+Open the extracted project folder. Use JDK 17, SDK 35, build-tools 35.0.0, and Gradle 8.12.1. Android Studio should use that installed Gradle distribution. This source ZIP retains wrapper properties but does not include a wrapper JAR or scripts. To build from a terminal with Gradle installed on PATH:
 
 ```sh
 gradle --version
 gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
 ```
 
-Generate the official wrapper locally if desired: `gradle wrapper --gradle-version 8.11.1`. The APK is at `app/build/outputs/apk/debug/app-debug.apk`. Never commit a real server password or private signing key.
+Generate the official wrapper locally if desired: `gradle wrapper --gradle-version 8.12.1`. The APK is at `app/build/outputs/apk/debug/app-debug.apk`. Never commit a real server password or private signing key.
 
 ## Connect
 

@@ -1,9 +1,9 @@
-# Validation — v0.5.2
+# Validation — v0.6.0
 
-- All 48 original project file paths retained; 36 original files byte-identical.
-- Playback service, view model, credentials, API, audio DSP, radio core/runtime and stable theme catalog verified byte-identical.
-- 42/42 standalone Kotlin checks passed, including four new checks.
-- Kotlin PSI parser: 33 Kotlin/Kotlin DSL files, zero grammar errors (not Android type checking).
-- XML and YAML parsing passed. Three new JUnit tests included; Gradle/JUnit execution pending.
-- Source archive integrity checked.
-- No Android SDK or Gradle executable available: full compilation, Compose rendering, device playback and screenshot review remain pending.
+- All 52 previous source archive paths retained; 41 byte-identical (before updating this validation report). Independent player layouts, theme catalog, DSP, API and radio engine files checked byte-for-byte.
+- 46/46 standalone Kotlin checks passed (42 previous + 4 new).
+- Kotlin PSI: 38 Kotlin/Kotlin DSL files, zero grammar errors; not Android semantic/type checking.
+- Ten WebP assets decoded successfully, each 512×512 with alpha. Total compressed logo bytes: 534,254.
+- XML and YAML parsed successfully; both Gradle version references checked.
+- Four new JUnit tests included; Android Gradle unit/API tests, actual build, installation and physical-device checks remain pending. No Gradle executable or Android SDK available locally.
+- Known inherited limits: true crossfade, HLS/playlist live-radio resolution, active radio session restoration and station jingles are deferred. See SMART_LIBRARY.md for new feature limits.
