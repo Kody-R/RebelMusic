@@ -1,11 +1,16 @@
+
 name: RebelMusic Android APK
+
 on:
   workflow_dispatch:
   push:
     branches: [main, master]
   pull_request:
+    branches: [main, master]
+
 permissions:
   contents: read
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -45,14 +50,17 @@ jobs:
         run: gradle --no-daemon --stacktrace :app:assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v6
         with:
           name: RebelMusic-v0.2.0-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v6
         with:
-          name: unit-test-reports
+          name: RebelMusic-test-reports
           path: app/build/reports/tests/
           if-no-files-found: ignore
