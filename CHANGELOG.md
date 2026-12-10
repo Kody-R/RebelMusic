@@ -1,3 +1,14 @@
+# v0.5.2 — Visual Refinement
+
+- Retained all thirteen independent Now Playing compositions and stable theme IDs.
+- Added shared per-theme spacing and radius tokens, polished gradient panels, cover fallback art and detailed scalable Canvas equipment graphics.
+- Refined transport controls, seek labels, action shortcuts, queue rows and navigation colors.
+- Updated Home, Radio, Library, mini-player, queue, Audio Lab and theme gallery surfaces.
+- Refined spectrum styling and sanitized non-finite or out-of-range meter input.
+- Four new standalone checks and three JUnit tests for theme dimensions, progress and spectrum normalization.
+- Version code 7, CI artifact RebelMusic-v0.5.2-debug. Existing build configuration and backend code retained.
+- Android compilation and on-device visual review pending. No photorealistic equipment assets or new playback functionality.
+
 # v0.5.1 — Independent Player Layouts
 
 - Thirteen dedicated Compose Now Playing screen compositions selected by the existing PlayerFace enum.

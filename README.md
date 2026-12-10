@@ -1,6 +1,10 @@
-# RebelMusic v0.5.1 — Independent Player Layouts
+# RebelMusic v0.5.2 — Visual Refinement
 
-## New in v0.5.1
+## New in v0.5.2
+
+All thirteen independent players retain their layouts and functionality, with refined Material color roles, panel shapes, spacing, typography, transport controls, artwork frames, equipment graphics and themed queue previews. Native Canvas equipment artwork includes layered metallic surfaces, detailed screw heads and knobs, cassette tape reels and a turntable with record grooves. Home, Radio, Library, queue, mini-player and Audio Lab now use coordinated surface treatments. Missing covers display original generated vector art. Open the theme gallery as before to switch styles. See `docs/VISUAL_REFINEMENT.md` for details. Full Android compilation and physical-device visual checks are pending.
+
+## Previous release: v0.5.1
 
 The 13 existing themes now dispatch to independent Now Playing compositions, rather than a single artwork-and-controls stack. Each screen places shared functional controls in its own order and panels. The theme catalog and preferences remain compatible with v0.5.0. No playback service, DSP, radio, or server API changes are included. See `docs/PLAYER_LAYOUTS.md` for the theme-by-theme design, limitations, and validation plan. All screens scroll vertically and use a two-column arrangement at 650 dp of available width. This is a native source release; Android compilation and device testing are pending.
 
@@ -21,7 +25,7 @@ Server internet stations can be played directly when they point to a compatible 
 
 ## Build and test
 
-Upload the contents of the extracted project (including hidden `.github` and `tools`) to the repository root. Run **RebelMusic Android APK**. Download `RebelMusic-v0.5.1-debug` after successful CI. Existing Maven Central mirror, Gradle 8.11.1, AGP 8.9.2, JDK 17, SDK 35, two workers and HTTP 429 retry policy are retained. Run `bash tools/check-core.sh` with a local Kotlin compiler for standalone core checks. Full Android compilation and actual Navidrome/device tests remain pending. No official wrapper JAR is bundled; CI installs Gradle explicitly. See `docs/VALIDATION.md` and `docs/TEST_PLAN.md`.
+Upload the contents of the extracted project (including hidden `.github` and `tools`) to the repository root. Run **RebelMusic Android APK**. Download `RebelMusic-v0.5.2-debug` after successful CI. Existing Maven Central mirror, Gradle 8.11.1, AGP 8.9.2, JDK 17, SDK 35, two workers and HTTP 429 retry policy are retained. Run `bash tools/check-core.sh` with a local Kotlin compiler for standalone core checks. Full Android compilation and actual Navidrome/device tests remain pending. No official wrapper JAR is bundled; CI installs Gradle explicitly. See `docs/VALIDATION.md` and `docs/TEST_PLAN.md`.
 
 ---
 
@@ -37,7 +41,7 @@ From Now Playing, open **EQ**, **Lyrics**, **Sleep** or **Signal path**. Audio L
 
 ## Build
 
-Extract the project; commit all files including `.github/` and `tools/` to GitHub. Run **RebelMusic Android APK**. Artifact: `RebelMusic-v0.5.1-debug`. CI provisions JDK 17, Gradle 8.11.1 and SDK 35, runs unit/API tests before APK assembly. Both plugin and dependency repositories prioritize the Google-hosted Central mirror; workers limited to two. The CI helper retries only when logs show HTTP 429, up to three attempts. No secrets needed for debug builds. No Android Auto or Chromecast. The official wrapper JAR is not bundled; use installed Gradle or CI.
+Extract the project; commit all files including `.github/` and `tools/` to GitHub. Run **RebelMusic Android APK**. Artifact: `RebelMusic-v0.5.2-debug`. CI provisions JDK 17, Gradle 8.11.1 and SDK 35, runs unit/API tests before APK assembly. Both plugin and dependency repositories prioritize the Google-hosted Central mirror; workers limited to two. The CI helper retries only when logs show HTTP 429, up to three attempts. No secrets needed for debug builds. No Android Auto or Chromecast. The official wrapper JAR is not bundled; use installed Gradle or CI.
 
 Original v0.2.0 setup and usage reference (version labels updated):
 
@@ -50,7 +54,7 @@ Native Kotlin / Jetpack Compose Android streaming client for Navidrome and compa
 1. Extract this ZIP and upload the contents of `RebelMusic_v0.5.1` to your repository root. Include `.github/workflows/android.yml`, `app`, `gradle`, and both Gradle Kotlin build files. Do not nest the project inside a second folder in the repository.
 2. If upgrading an existing repo, replace the old source files and old workflow; keep the `.git` directory. Commit and push.
 3. Go to Actions > RebelMusic Android APK > Run workflow. GitHub-hosted Ubuntu 24.04 provisions JDK 17 and Gradle 8.11.1, then finds SDK Manager from Android SDK's command-line tools (not just PATH). Tests run before APK compilation. The workflow prints Java/Gradle versions and full stack traces.
-4. Download `RebelMusic-v0.5.1-debug` from the successful run's Artifacts. Extract the APK and install it on your device. Android requires permission to install from your chosen file manager. The debug signing key on a fresh CI runner may differ from your prior APK; if Android refuses an update, back up any needed settings before uninstalling/reinstalling. No GitHub secrets needed.
+4. Download `RebelMusic-v0.5.2-debug` from the successful run's Artifacts. Extract the APK and install it on your device. Android requires permission to install from your chosen file manager. The debug signing key on a fresh CI runner may differ from your prior APK; if Android refuses an update, back up any needed settings before uninstalling/reinstalling. No GitHub secrets needed.
 
 **Build status:** The project has not been compiled with the Android SDK here. Standalone Kotlin checks and grammar checks passed; GitHub Actions is the first full build gate. See `docs/VALIDATION.md`.
 

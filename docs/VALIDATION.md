@@ -1,9 +1,9 @@
-# Validation — v0.5.1
+# Validation — v0.5.2
 
-- Original v0.5.0 archive extracted; all 44 original file paths retained.
-- 38/38 standalone Kotlin checks passed: 35 previous and three new (duration estimates, queue index boundaries, tape counter).
-- Kotlin PSI grammar parsing: 27 Kotlin files, zero grammar errors. Grammar validation is not Compose/Android type checking.
-- Three new JUnit tests are included; Gradle execution pending.
-- Existing playback service, Navidrome API, audio core/runtime, radio engine, view model and credential store are unchanged.
-- XML and YAML structure, dispatch coverage, original file preservation and archive integrity validated during packaging.
-- Android SDK and Gradle are unavailable in this environment. No compiled APK, screenshots, or physical playback/UI test results. GitHub Actions remains the first full compilation and API/JUnit test gate.
+- All 48 original project file paths retained; 36 original files byte-identical.
+- Playback service, view model, credentials, API, audio DSP, radio core/runtime and stable theme catalog verified byte-identical.
+- 42/42 standalone Kotlin checks passed, including four new checks.
+- Kotlin PSI parser: 33 Kotlin/Kotlin DSL files, zero grammar errors (not Android type checking).
+- XML and YAML parsing passed. Three new JUnit tests included; Gradle/JUnit execution pending.
+- Source archive integrity checked.
+- No Android SDK or Gradle executable available: full compilation, Compose rendering, device playback and screenshot review remain pending.

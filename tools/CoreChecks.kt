@@ -41,6 +41,10 @@ fun main() {
         ,"Queue preview boundaries" to {check(nextTrackIndices(2,5)==listOf(3,4));check(nextTrackIndices(4,5).isEmpty());check(nextTrackIndices(-1,5,2)==listOf(0,1));check(nextTrackIndices(0,5,-1).isEmpty())}
         ,"Tape counter" to {check(tapeCounter(42000)=="0042");check(tapeCounter(-1)=="0000");check(tapeCounter(10000000)=="0000")}
 
+        ,"Polish specs cover all faces" to {check(PlayerFace.entries.all{polishSpec(it).inset in 12..16 && polishSpec(it).radius in 10..28})}
+        ,"Equipment and artwork groups" to {check(PlayerFace.entries.count{polishSpec(it).equipment}==7)}
+        ,"Progress clamps safely" to {check(progressFraction(-1,100)==0f);check(progressFraction(200,100)==1f);check(progressFraction(0,0)==0f);check(progressFraction(50,100)==.5f)}
+        ,"Spectrum clamps finite values" to {check(spectrumLevel(Float.NaN)==0f);check(spectrumLevel(Float.POSITIVE_INFINITY)==0f);check(spectrumLevel(-.1f)==0f);check(spectrumLevel(1.1f)==1f);check(spectrumLevel(.4f)==.4f)}
     )
     checks.forEach { (name,run)->run();println("PASS $name") };println("${checks.size}/${checks.size} checks passed")
 }

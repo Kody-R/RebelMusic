@@ -6,6 +6,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Radio
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,7 +38,7 @@ import java.util.UUID
     }
 }
 @Composable private fun StationRow(s:Station,active:Boolean,enabled:Boolean,play:()->Unit,edit:(()->Unit)?=null,delete:(()->Unit)?=null){
-    Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(s.name,style=MaterialTheme.typography.titleMedium);Text(if(active)"ON AIR" else s.kind.name.lowercase().replaceFirstChar{it.uppercase()},style=MaterialTheme.typography.labelMedium)};Button(onClick=play,enabled=enabled){Text("Play")}};if(edit!=null || delete!=null)Row{edit?.let{TextButton(onClick=it){Text("Edit")}};delete?.let{TextButton(onClick=it){Text("Delete")}}}}}
+    PolishedPanel(Modifier.fillMaxWidth()){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){Surface(color=MaterialTheme.colorScheme.primary.copy(alpha=.12f),shape=MaterialTheme.shapes.medium){Icon(Icons.Default.Radio,"Station",Modifier.padding(12.dp).size(26.dp),tint=MaterialTheme.colorScheme.primary)};Column(Modifier.weight(1f)){Text(s.name,style=MaterialTheme.typography.titleMedium);Text(if(active)"ON AIR" else s.kind.name.lowercase().replaceFirstChar{it.uppercase()},style=MaterialTheme.typography.labelMedium,color=if(active)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)};Button(onClick=play,enabled=enabled){Text("Play")}};if(edit!=null || delete!=null)Row{edit?.let{TextButton(onClick=it){Text("Edit")}};delete?.let{TextButton(onClick=it){Text("Delete")}}}}
 }
 @Composable private fun StationEditor(initial:Station,close:()->Unit,save:(Station)->Unit){
     var name by remember{mutableStateOf(initial.name)};var genre by remember{mutableStateOf(initial.genre)};var decade by remember{mutableStateOf(initial.decade.takeIf{it!=0}?.toString().orEmpty())};var artist by remember{mutableStateOf(initial.artistName)};var rating by remember{mutableIntStateOf(initial.minRating)};var favorite by remember{mutableStateOf(initial.favoritesOnly)};var avoid by remember{mutableStateOf(initial.avoidRecent)}

@@ -4,6 +4,11 @@ import android.content.Intent
 import android.media.AudioManager
 import android.os.SystemClock
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -28,12 +33,12 @@ import kotlinx.coroutines.delay
     val context=LocalContext.current;val store=remember{AudioStore(context)};var s by remember{mutableStateOf(store.load())};var custom by remember{mutableStateOf(store.custom())};var name by remember{mutableStateOf("")}
     fun update(next:AudioSettings){s=next;store.save(next);vm.applyAlbumMode(next.albumMode)}
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        TextButton(onClick=back){Text("‹ Now Playing")};Text("Audio Lab",style=MaterialTheme.typography.headlineLarge);Text("Software processing · 16-bit PCM path")
+        TextButton(onClick=back){Text("‹ Now Playing")};PolishedPanel(Modifier.fillMaxWidth()){Text("AUDIO LAB",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary);Text("Sound, your way",style=MaterialTheme.typography.headlineMedium);Text("Software processing · 16-bit PCM path",color=MaterialTheme.colorScheme.onSurfaceVariant)}
         AudioToggle("Enable DSP",s.enabled){update(s.copy(enabled=it))}
         Text("Equalizer presets",fontWeight=FontWeight.Bold)
         LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){items((audioPresets+custom).entries.toList()){entry->FilterChip(selected=s.bands==entry.value,onClick={update(s.copy(bands=entry.value))},label={Text(entry.key)})}}
         Row(verticalAlignment=Alignment.CenterVertically){OutlinedTextField(name,{name=it},Modifier.weight(1f),label={Text("Custom preset name")},singleLine=true);TextButton(onClick={store.savePreset(name,s.bands);custom=store.custom();name=""},enabled=name.isNotBlank()){Text("Save")}}
-        eqFrequencies.forEachIndexed{i,hz->AudioSlider("$hz Hz",s.bands[i],-12..12,"dB"){v->update(s.copy(bands=s.bands.mapIndexed{j,x->if(i==j)v else x}))}}
+        PolishedPanel(Modifier.fillMaxWidth(),"10-BAND EQUALIZER"){eqFrequencies.forEachIndexed{i,hz->AudioSlider("$hz Hz",s.bands[i],-12..12,"dB"){v->update(s.copy(bands=s.bands.mapIndexed{j,x->if(i==j)v else x}))}}}
         AudioSlider("Preamp",s.preamp,-12..6,"dB"){update(s.copy(preamp=it))};AudioSlider("Bass",s.bass,-6..6,"dB"){update(s.copy(bass=it))};AudioSlider("Treble",s.treble,-6..6,"dB"){update(s.copy(treble=it))}
         AudioToggle("Conservative clipping headroom",s.protect){update(s.copy(protect=it))};AudioToggle("Mono (stereo sources)",s.mono){update(s.copy(mono=it))};AudioSlider("Stereo balance (L / R)",s.balance,-100..100,"%"){update(s.copy(balance=it))}
         Text("ReplayGain (when metadata is supplied)");Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Off","Track","Album").forEach{v->FilterChip(s.replay==v,{update(s.copy(replay=v))},{Text(v)})}}
@@ -50,13 +55,13 @@ import kotlinx.coroutines.delay
     val style=AudioRuntime.settings.visual;var values by remember{mutableStateOf(AudioRuntime.spectrum)};val color=MaterialTheme.colorScheme.primary;val secondary=MaterialTheme.colorScheme.secondary;val theme=LocalVisualTheme.current
     DisposableEffect(style,playing){AudioRuntime.visualActive=playing && style!="Off";onDispose{AudioRuntime.visualActive=false}}
     LaunchedEffect(playing,style){while(playing && style!="Off"){values=AudioRuntime.spectrum;delay(100)}}
-    if(style!="Off")Canvas(Modifier.fillMaxWidth().height(if(theme.compact)42.dp else 54.dp)){
-        val data=(if(playing)values else List(16){0f}).ifEmpty{List(16){0f}};val w=size.width/data.size
+    if(style!="Off")Canvas(Modifier.fillMaxWidth().height(if(theme.face==PlayerFace.RECEIVER)100.dp else if(theme.compact)58.dp else 66.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha=.5f)).padding(8.dp)){
+        val data=(if(playing)values else List(16){0f}).ifEmpty{List(16){0f}}.map(::spectrumLevel);val w=size.width/data.size
         if(style=="Line")data.forEachIndexed{i,v->if(i>0)drawLine(color,Offset((i-1)*w+w/2,size.height-data[i-1]*size.height),Offset(i*w+w/2,size.height-v*size.height),3f)}
         else when(theme.face){
             PlayerFace.RECEIVER -> {val center=Offset(size.width*.5f,size.height*.92f);val radius=minOf(size.width*.38f,size.height*.83f);val level=data.maxOrNull()?.coerceIn(0f,1f)?:0f;for(i in 0..12){val a=(200+i*140/12)*kotlin.math.PI/180;val end=Offset(center.x+kotlin.math.cos(a).toFloat()*radius,center.y+kotlin.math.sin(a).toFloat()*radius);val inner=Offset(center.x+kotlin.math.cos(a).toFloat()*radius*.85f,center.y+kotlin.math.sin(a).toFloat()*radius*.85f);drawLine(color,inner,end,2f)};val a=(200+140*level)*kotlin.math.PI/180;drawLine(secondary,center,Offset(center.x+kotlin.math.cos(a).toFloat()*radius*.82f,center.y+kotlin.math.sin(a).toFloat()*radius*.82f),3f);drawCircle(color,3f,center)}
             PlayerFace.LCD,PlayerFace.DESKTOP,PlayerFace.STUDIO,PlayerFace.TERMINAL -> {data.forEachIndexed{i,v->for(j in 0..9){val h=size.height/10;drawRect(if(j<kotlin.math.ceil(v*10).toInt())if(j>=8)secondary else color else color.copy(alpha=.10f),Offset(i*w+2,size.height-(j+1)*h),Size((w-4).coerceAtLeast(1f),(h-2).coerceAtLeast(1f)))}}}
-            else -> data.forEachIndexed{i,v->val h=v*size.height;drawRect(if(theme.face==PlayerFace.NEON && i%2==1)secondary else color,Offset(i*w+2,size.height-h),Size((w-4).coerceAtLeast(1f),h))}
+            else -> data.forEachIndexed{i,v->val h=v*size.height;val tint=if(theme.face==PlayerFace.NEON && i%2==1)secondary else color;if(h>0)drawRoundRect(Brush.verticalGradient(listOf(tint,tint.copy(alpha=.32f))),Offset(i*w+2,size.height-h),Size((w-4).coerceAtLeast(1f),h),CornerRadius(w*.18f))}
         }
     }
 }

@@ -50,3 +50,7 @@
 ## v0.5.1 Independent player layouts
 
 Run the per-theme device checklist in `PLAYER_LAYOUTS.md`. Verify previous/next swipe, queue, seek, favorite, all four tool routes and live radio behavior on all faces. Check rotation, large font size, narrow and wide layouts. Test animated cassette/vinyl with motion disabled, paused and playing.
+
+## v0.5.2 visual refinement
+
+Follow `VISUAL_REFINEMENT.md` for all-theme acceptance checks. Regression checks cover theme dimension mapping, progress bounds and non-finite spectrum data. Screenshot comparisons and device performance tests are manual and remain pending.
